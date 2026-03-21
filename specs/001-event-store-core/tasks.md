@@ -17,12 +17,12 @@
 
 **Purpose**: Minimal Python + uv + PostgreSQL setup for real end-to-end execution.
 
-- [ ] T001 Initialize Python project metadata and uv settings in pyproject.toml
-- [ ] T002 Add runtime dependencies (`asyncpg`, `pydantic`) in pyproject.toml
-- [ ] T003 Add test dependencies (`pytest`, `pytest-asyncio`) in pyproject.toml
-- [ ] T004 Create source package layout placeholders in src/**init**.py and src/models/**init**.py
-- [ ] T005 [P] Configure pytest discovery and asyncio mode in pytest.ini
-- [ ] T006 [P] Add integration test database environment template in .env.example
+- [x] T001 Initialize Python project metadata and uv settings in pyproject.toml
+- [x] T002 Add runtime dependencies (`asyncpg`, `pydantic`) in pyproject.toml
+- [x] T003 Add test dependencies (`pytest`, `pytest-asyncio`) in pyproject.toml
+- [x] T004 Create source package layout placeholders in src/**init**.py and src/models/**init**.py
+- [x] T005 [P] Configure pytest discovery and asyncio mode in pytest.ini
+- [x] T006 [P] Add integration test database environment template in .env.example
 
 ---
 
@@ -30,8 +30,8 @@
 
 **Purpose**: Foundation required before any story work.
 
-- [ ] T007 Implement required PostgreSQL schema tables and constraints in src/schema.sql
-- [ ] T008 Add schema indexes for stream ordering/global ordering lookups in src/schema.sql
+- [x] T007 Implement required PostgreSQL schema tables and constraints in src/schema.sql
+- [x] T008 Add schema indexes for stream ordering/global ordering lookups in src/schema.sql
 - [ ] T009 Create SQL schema application verification test in tests/integration/test_schema_apply.py
 - [ ] T010 Create shared test DB fixture and cleanup utilities in tests/fixtures/postgres.py
 - [ ] T011 Add deterministic sample seed input utility for local dev/tests in tests/fixtures/sample_events.py
@@ -55,11 +55,11 @@
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Define `BaseEvent`, `StoredEvent`, `StreamMetadata`, `DomainError`, and `OptimisticConcurrencyError` in src/models/events.py
-- [ ] T017 [US1] Implement EventStore initialization, DB pool wiring, and transaction scaffolding in src/event_store.py
-- [ ] T018 [US1] Implement `append` expected_version validation and stream position assignment in src/event_store.py
-- [ ] T019 [US1] Implement `append` event insertion, stream metadata update, and outbox insertion in src/event_store.py
-- [ ] T020 [US1] Add deterministic JSON serialization helper logic for payload/metadata in src/event_store.py
+- [x] T016 [US1] Define `BaseEvent`, `StoredEvent`, `StreamMetadata`, `DomainError`, and `OptimisticConcurrencyError` in src/models/events.py
+- [x] T017 [US1] Implement EventStore initialization, DB pool wiring, and transaction scaffolding in src/event_store.py
+- [x] T018 [US1] Implement `append` expected_version validation and stream position assignment in src/event_store.py
+- [x] T019 [US1] Implement `append` event insertion, stream metadata update, and outbox insertion in src/event_store.py
+- [x] T020 [US1] Add deterministic JSON serialization helper logic for payload/metadata in src/event_store.py
 - [ ] T021 [US1] Add acceptance verification notes for append transaction flow in specs/001-event-store-core/quickstart.md
 
 **Checkpoint**: Immutable append transaction behavior is complete and proven on real PostgreSQL.
@@ -80,9 +80,9 @@
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] Implement `load_stream` with deterministic stream_position ordering in src/event_store.py
-- [ ] T026 [US2] Implement `load_all` with deterministic global_position ordering in src/event_store.py
-- [ ] T027 [US2] Implement `stream_version` behavior for existing and unknown streams in src/event_store.py
+- [x] T025 [US2] Implement `load_stream` with deterministic stream_position ordering in src/event_store.py
+- [x] T026 [US2] Implement `load_all` with deterministic global_position ordering in src/event_store.py
+- [x] T027 [US2] Implement `stream_version` behavior for existing and unknown streams in src/event_store.py
 - [ ] T028 [US2] Add acceptance verification notes for replay/read behavior in specs/001-event-store-core/quickstart.md
 
 **Checkpoint**: Replay-oriented load behavior is complete and independently verifiable.
@@ -103,9 +103,9 @@
 
 ### Implementation for User Story 3
 
-- [ ] T032 [US3] Implement `get_stream_metadata` mapping to `StreamMetadata` in src/event_store.py
-- [ ] T033 [US3] Implement `archive_stream` idempotent archival update in src/event_store.py
-- [ ] T034 [US3] Ensure archive metadata (`archived_at`, reason/by metadata) persistence in src/event_store.py
+- [x] T032 [US3] Implement `get_stream_metadata` mapping to `StreamMetadata` in src/event_store.py
+- [x] T033 [US3] Implement `archive_stream` idempotent archival update in src/event_store.py
+- [x] T034 [US3] Ensure archive metadata (`archived_at`, reason/by metadata) persistence in src/event_store.py
 - [ ] T035 [US3] Add acceptance verification notes for metadata and archival behavior in specs/001-event-store-core/quickstart.md
 
 **Checkpoint**: Metadata and archival capabilities are complete and independently verifiable.
