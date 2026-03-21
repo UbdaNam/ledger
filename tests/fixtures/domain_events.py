@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from src.models.domain_event_types import LOAN_APPLICATION_SUBMITTED
 from src.models.events import BaseEvent, StoredEvent
 
 
@@ -26,4 +27,19 @@ def build_base_event(*, event_type: str, payload: dict) -> BaseEvent:
         event_version=1,
         payload=payload,
         metadata={},
+    )
+
+
+def build_loan_submission_seed_event(*, application_id: str, applicant_id: str = "seed-applicant") -> BaseEvent:
+    normalized_application_id = application_id.strip()
+    if not normalized_application_id:
+        raise RuntimeError("application_id must not be empty")
+
+    return build_base_event(
+        event_type=LOAN_APPLICATION_SUBMITTED,
+        payload={
+            "application_id": normalized_application_id,
+            "applicant_id": applicant_id,
+            "requested_amount": 1.0,
+        },
     )

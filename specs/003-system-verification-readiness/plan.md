@@ -29,9 +29,13 @@ architecture-notes source) with explicit implemented-vs-deferred scope boundarie
 - Feature 2 command/aggregate flow validated in `src/commands/handlers.py`,
   `src/aggregates/loan_application.py`, and `src/aggregates/agent_session.py`.
 - Cross-stream atomic append path confirmed present via `append_to_streams_atomic`.
+- Acceptance note (T003): `handle_credit_analysis_completed` in `src/commands/handlers.py`
+  invokes `append_to_streams_atomic`, and `EventStore.append_to_streams_atomic` performs
+  lock-ordered stream locking plus writes in one transaction, preserving cross-stream
+  all-or-nothing behavior.
 - Existing Feature 2 tests currently pass against real DB.
-- Noted inconsistency to resolve in Feature 3 docs: `DOMAIN_NOTES.md` is missing
-  and must be created/refined to satisfy readiness requirements.
+- Baseline documentation gap addressed in Phase 2: `DOMAIN_NOTES.md` now exists
+  and is ready for final scope refinement in later phases.
 
 ## Constitution Check
 
@@ -111,14 +115,54 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
 ## Repository Readiness Checklist (Feature 3)
 
-- [ ] Real DB-backed concurrency proof added and reproducible.
-- [ ] Feature 1/2 critical fixes verified intact (source-of-truth + atomic append).
-- [ ] README reviewer-run workflow complete and accurate.
-- [ ] `pyproject.toml` verified against real commands.
-- [ ] `DOMAIN_NOTES.md` aligned to actual implementation and deferred scope.
-- [ ] Architecture notes ready for interim diagram generation.
-- [ ] No out-of-scope implementation introduced.
-- [ ] Evidence references real execution only.
+- [x] Real DB-backed concurrency proof added and reproducible.
+- [x] Feature 1/2 critical fixes verified intact (source-of-truth + atomic append).
+- [x] README reviewer-run workflow complete and accurate.
+- [x] `pyproject.toml` verified against real commands.
+- [x] `DOMAIN_NOTES.md` aligned to actual implementation and deferred scope.
+- [x] Architecture notes ready for interim diagram generation.
+- [x] No out-of-scope implementation introduced.
+- [x] Evidence references real execution only.
+
+## Phase 5 Verification Records (T024-T026)
+
+### Required interim file presence/alignment (T024)
+
+- `tests/test_concurrency.py`: present and passing in real DB runs.
+- `README.md`: updated with reproducible reviewer workflow and expected outcomes.
+- `pyproject.toml`: dependency/test configuration aligned to executed commands.
+- `DOMAIN_NOTES.md`: refined to implemented architecture + explicit deferred scope.
+- `specs/003-system-verification-readiness/architecture-notes.md`: added with component and flow traceability.
+
+### Deferred-scope non-implementation validation (T024)
+
+No accidental implementation of deferred items was introduced:
+
+- ComplianceRecord
+- AuditLedger
+- projections/read-model expansion
+- MCP interfaces
+- Streamlit
+- LangGraph
+- upcasting
+- integrity layer/dashboard
+
+### No-fake-execution/no-fake-proof compliance (T025)
+
+All acceptance claims reference real command execution and observed outcomes recorded in
+`specs/003-system-verification-readiness/quickstart.md`. No fabricated logs, screenshots,
+or simulated outputs are used.
+
+### Interim readiness decision (T026)
+
+Decision: **GO**
+
+Rationale:
+
+1. Concurrency proof is implemented and reproducible on real PostgreSQL.
+2. Feature 2 critical paths (including atomic cross-stream behavior) re-validated.
+3. Reviewer-facing docs and architecture notes are complete and aligned with code.
+4. Evidence is real and traceable; deferred scope remains unimplemented.
 
 ## Deferred Scope List (Must Remain Deferred)
 
@@ -176,6 +220,12 @@ Feature 3 artifacts required for interim proof and readiness presentation.
 - [x] Source-of-truth proof path remains EventStore + persisted events.
 - [x] Concurrency design uses real DB transactions and explicit persisted-state assertions.
 - [x] Deliverable set is presentable, reproducible, and scoped to interim needs.
+
+## Final Constitution Compliance Re-check (T029)
+
+- [x] Event truth preserved (EventStore + persisted history remains authoritative).
+- [x] No fake execution/proof (all evidence tied to real runs).
+- [x] Presentable delivery (README, DOMAIN_NOTES, architecture notes, plan/quickstart evidence aligned).
 
 ## Complexity Tracking
 
