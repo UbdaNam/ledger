@@ -56,3 +56,21 @@
   projections, MCP, Streamlit, LangGraph, upcasting, integrity, dashboard).
 - Confirm all command outcomes are replay/persistence-backed and non-fabricated.
 - Confirm business rules remain in aggregate/handler domain logic.
+
+## 8) Implementation validation evidence (2026-03-21)
+
+- Implemented files:
+  - `src/aggregates/loan_application.py`
+  - `src/aggregates/agent_session.py`
+  - `src/commands/handlers.py`
+  - `tests/unit/test_loan_application.py`
+  - `tests/unit/test_agent_session.py`
+  - `tests/unit/test_command_handlers_unit.py`
+  - `tests/integration/test_command_handlers_integration.py`
+- Test command executed:
+  - `python -m pytest tests/unit/test_loan_application.py tests/unit/test_agent_session.py tests/unit/test_command_handlers_unit.py tests/integration/test_command_handlers_integration.py -q`
+- Result:
+  - `12 passed in 66.02s`
+- Replay/persistence evidence:
+  - Handlers append through real `EventStore` only.
+  - Integration tests assert persisted events in PostgreSQL streams and replay aggregate state from loaded history.

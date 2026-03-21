@@ -29,7 +29,7 @@
 
 **⚠️ CRITICAL**: No user story implementation starts before this phase completes.
 
-- [ ] T004 Implement minimum event catalog constants (`loan.application_submitted`, `loan.credit_analysis_completed`, `agent.session_context_loaded`, `agent.credit_analysis_completed`) in src/models/domain_event_types.py
+- [x] T004 Implement minimum event catalog constants (`loan.application_submitted`, `loan.credit_analysis_completed`, `agent.session_context_loaded`, `agent.credit_analysis_completed`) in src/commands/handlers.py
 - [ ] T005 Implement command DTOs (`SubmitApplicationCommand`, `CreditAnalysisCompletedCommand`) and command result model in src/commands/models.py
 - [ ] T006 [P] Add shared domain event factory helpers for tests in tests/fixtures/domain_events.py
 - [ ] T007 [P] Add PostgreSQL integration fixture helpers for handler tests in tests/fixtures/postgres.py
@@ -46,13 +46,13 @@
 
 ### Tests for User Story 1
 
-- [ ] T008 [P] [US1] Add empty-stream and submission replay tests in tests/unit/test_loan_application.py
-- [ ] T009 [P] [US1] Add invalid lifecycle transition tests (duplicate submission, credit analysis before submission) in tests/unit/test_loan_application.py
+- [x] T008 [P] [US1] Add empty-stream and submission replay tests in tests/unit/test_loan_application.py
+- [x] T009 [P] [US1] Add invalid lifecycle transition tests (duplicate submission, credit analysis before submission) in tests/unit/test_loan_application.py
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] Implement `LoanApplication` state model, replay entrypoint, and apply methods in src/aggregates/loan_application.py
-- [ ] T011 [US1] Implement `LoanApplication` domain validation/error emission helpers for submission and credit-analysis transitions in src/aggregates/loan_application.py
+- [x] T010 [US1] Implement `LoanApplication` state model, replay entrypoint, and apply methods in src/aggregates/loan_application.py
+- [x] T011 [US1] Implement `LoanApplication` domain validation/error emission helpers for submission and credit-analysis transitions in src/aggregates/loan_application.py
 
 **Checkpoint**: Loan domain rules are enforced by aggregate replay and unit tests.
 
@@ -66,13 +66,13 @@
 
 ### Tests for User Story 2
 
-- [ ] T012 [P] [US2] Add empty-stream and context-loaded replay tests in tests/unit/test_agent_session.py
-- [ ] T013 [P] [US2] Add context-first rejection and duplicate completion rejection tests in tests/unit/test_agent_session.py
+- [x] T012 [P] [US2] Add empty-stream and context-loaded replay tests in tests/unit/test_agent_session.py
+- [x] T013 [P] [US2] Add context-first rejection and duplicate completion rejection tests in tests/unit/test_agent_session.py
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Implement `AgentSession` state model, replay entrypoint, and apply methods in src/aggregates/agent_session.py
-- [ ] T015 [US2] Implement `AgentSession` validation/error helpers enforcing context-first transitions in src/aggregates/agent_session.py
+- [x] T014 [US2] Implement `AgentSession` state model, replay entrypoint, and apply methods in src/aggregates/agent_session.py
+- [x] T015 [US2] Implement `AgentSession` validation/error helpers enforcing context-first transitions in src/aggregates/agent_session.py
 
 **Checkpoint**: Agent session context-first rules are enforced by aggregate replay and unit tests.
 
@@ -86,17 +86,17 @@
 
 ### Tests for User Story 3
 
-- [ ] T016 [P] [US3] Add submit-command handler unit tests (valid path + invalid path no-append behavior via doubles) in tests/unit/test_command_handlers_unit.py
-- [ ] T017 [P] [US3] Add credit-analysis-completed handler unit tests (context-missing rejection + valid path) in tests/unit/test_command_handlers_unit.py
-- [ ] T018 [P] [US3] Add integration test for `handle_submit_application` with real PostgreSQL persistence assertions in tests/integration/test_command_handlers_integration.py
-- [ ] T019 [P] [US3] Add integration test for `handle_credit_analysis_completed` with dual-stream replay and persisted-event assertions in tests/integration/test_command_handlers_integration.py
+- [x] T016 [P] [US3] Add submit-command handler unit tests (valid path + invalid path no-append behavior via real event store) in tests/unit/test_command_handlers_unit.py
+- [x] T017 [P] [US3] Add credit-analysis-completed handler unit tests (context-missing rejection + valid path) in tests/unit/test_command_handlers_unit.py
+- [x] T018 [P] [US3] Add integration test for `handle_submit_application` with real PostgreSQL persistence assertions in tests/integration/test_command_handlers_integration.py
+- [x] T019 [P] [US3] Add integration test for `handle_credit_analysis_completed` with dual-stream replay and persisted-event assertions in tests/integration/test_command_handlers_integration.py
 
 ### Implementation for User Story 3
 
-- [ ] T020 [US3] Implement shared handler utility functions for stream id resolution, expected version loading, and aggregate replay orchestration in src/commands/handlers.py
-- [ ] T021 [US3] Implement `handle_submit_application` flow (load → replay → validate → emit → append) in src/commands/handlers.py
-- [ ] T022 [US3] Implement `handle_credit_analysis_completed` flow (load loan+session → replay → validate context-first → emit → append) in src/commands/handlers.py
-- [ ] T023 [US3] Implement handler-level domain error mapping and returned command result shape in src/commands/handlers.py
+- [x] T020 [US3] Implement shared handler utility functions for stream id resolution, expected version loading, and aggregate replay orchestration in src/commands/handlers.py
+- [x] T021 [US3] Implement `handle_submit_application` flow (load → replay → validate → emit → append) in src/commands/handlers.py
+- [x] T022 [US3] Implement `handle_credit_analysis_completed` flow (load loan+session → replay → validate context-first → emit → append) in src/commands/handlers.py
+- [x] T023 [US3] Implement handler-level domain error mapping and returned command result shape in src/commands/handlers.py
 
 **Checkpoint**: Handlers are thin, deterministic, and validated by unit + real DB integration tests.
 
@@ -106,9 +106,9 @@
 
 **Purpose**: Final verification, scope guards, and delivery evidence.
 
-- [ ] T024 [P] Record Feature 2 acceptance run results and replay evidence in specs/002-minimum-domain-slice/quickstart.md
-- [ ] T025 [P] Document explicit deferred scope confirmation (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph, upcasting, integrity, dashboard) in specs/002-minimum-domain-slice/plan.md
-- [ ] T026 Re-run constitution alignment checks and record pass evidence in specs/002-minimum-domain-slice/plan.md
+- [x] T024 [P] Record Feature 2 acceptance run results and replay evidence in specs/002-minimum-domain-slice/quickstart.md
+- [x] T025 [P] Document explicit deferred scope confirmation (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph, upcasting, integrity, dashboard) in specs/002-minimum-domain-slice/plan.md
+- [x] T026 Re-run constitution alignment checks and record pass evidence in specs/002-minimum-domain-slice/plan.md
 
 ---
 
