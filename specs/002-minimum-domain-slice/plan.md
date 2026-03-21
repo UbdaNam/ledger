@@ -174,13 +174,18 @@ No constitution violations or justified complexity exceptions identified.
   - `src/aggregates/loan_application.py`
   - `src/aggregates/agent_session.py`
   - `src/commands/handlers.py`
+  - `src/models/domain_event_types.py`
+  - `src/commands/models.py`
 - Implemented required unit and integration tests:
   - `tests/unit/test_loan_application.py`
   - `tests/unit/test_agent_session.py`
   - `tests/unit/test_command_handlers_unit.py`
   - `tests/integration/test_command_handlers_integration.py`
+- Added shared test helpers:
+  - `tests/fixtures/domain_events.py`
+  - `tests/fixtures/postgres.py`
 - Validation run result:
-  - `12 passed in 66.02s`
+  - `13 passed`
 
 ### Constitution Re-check Results
 
