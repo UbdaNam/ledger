@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from src.event_store import EventStore
 
@@ -29,3 +30,10 @@ async def create_connected_event_store() -> EventStore:
     await event_store.connect()
     await event_store.apply_schema("src/schema.sql")
     return event_store
+
+
+def unique_stream_id(prefix: str = "loan:concurrency") -> str:
+    normalized_prefix = prefix.strip()
+    if not normalized_prefix:
+        raise RuntimeError("stream prefix must not be empty")
+    return f"{normalized_prefix}-{uuid4()}"

@@ -1,9 +1,109 @@
 # ledger
 
-Agentic Event Store &amp; Enterprise Audit Infrastructure. Building the immutable memory and governance backbone for multi-agent AI systems at production scale.
+Agentic Event Store &amp; Enterprise Audit Infrastructure.
+
+This repository currently delivers an interim, production-aligned backend baseline:
+
+- Feature 1: PostgreSQL-backed append-only EventStore
+- Feature 2: Minimum domain slice (`LoanApplication`, `AgentSession`) with command handlers
+- Feature 3: Real DB-backed concurrency proof and submission-readiness artifacts
 
 ## Governance
 
 Project governance is defined in [.specify/memory/constitution.md](.specify/memory/constitution.md).
 All specifications, plans, and task breakdowns must satisfy the constitution before
 implementation proceeds.
+
+## Architecture at a glance
+
+- Event truth: PostgreSQL event history (`events`, `event_streams`, `outbox`)
+- Write model: event-sourced append/replay flow
+- Concurrency: optimistic version checks with one-writer commit guarantees
+- Atomicity: cross-stream append path for dual-stream domain operations
+
+## Prerequisites
+
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+- PostgreSQL (reachable from your environment)
+- `DATABASE_URL` set to a writable PostgreSQL database
+
+Example:
+
+- PowerShell: `$env:DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ledger_dev"`
+- Bash: `export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ledger_dev"`
+
+## Project setup (uv)
+
+Create and sync environment from `pyproject.toml`:
+
+- `uv sync --all-groups`
+
+Run Python commands through uv:
+
+- `uv run python --version`
+- `uv run pytest -q`
+
+If dependencies change:
+
+- edit `pyproject.toml`
+- run `uv lock`
+- run `uv sync --all-groups`
+
+## Configuration
+
+Required environment variable:
+
+- `DATABASE_URL`
+
+The store reads `DATABASE_URL` from environment first, then `.env` fallback in tests.
+
+## Schema application
+
+Schema source is `src/schema.sql`.
+
+You can apply it with PostgreSQL tooling, for example:
+
+- `psql "$DATABASE_URL" -f src/schema.sql`
+
+Tests also call schema application through `EventStore.apply_schema("src/schema.sql")`.
+
+## Test strategy and commands
+
+- Full suite:
+  - `uv run pytest -q`
+- Concurrency proof only:
+  - `uv run pytest tests/test_concurrency.py -q`
+- Feature 2 integration re-validation:
+  - `uv run pytest tests/integration/test_command_handlers_integration.py -q`
+
+## Expected concurrency-proof behavior
+
+For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL:
+
+- exactly one concurrent append succeeds
+- exactly one concurrent append fails with `OptimisticConcurrencyError`
+- final persisted stream state is deterministic:
+  - event count: 2 (seed + winner)
+  - final stream version: 2
+  - stream positions: `[1, 2]`
+
+## Repository layout
+
+- `src/` core event store, domain aggregates, command handlers
+- `tests/` unit, integration, and concurrency-proof tests
+- `specs/` feature specs/plans/tasks and readiness evidence
+- `DOMAIN_NOTES.md` implementation boundaries and deferred scope
+
+## Operational readiness notes
+
+- Use isolated/non-production databases for verification runs.
+- Prefer repeatable `uv run ...` commands in local and CI workflows.
+- Do not use fabricated outputs; readiness claims must map to real command results.
+
+## Scope boundaries (interim)
+
+Implemented now: EventStore core, minimum domain slice, and readiness/concurrency proof artifacts.
+
+Explicitly deferred: ComplianceRecord, AuditLedger, projection expansion, MCP, Streamlit,
+LangGraph, upcasting, integrity subsystem/dashboard.
