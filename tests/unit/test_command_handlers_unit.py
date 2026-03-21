@@ -1,47 +1,19 @@
 from __future__ import annotations
 
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
-from src.commands.handlers import (
-    CreditAnalysisCompletedCommand,
-    SubmitApplicationCommand,
-    handle_credit_analysis_completed,
-    handle_submit_application,
-)
-from src.event_store import EventStore
+from src.commands.handlers import handle_credit_analysis_completed, handle_submit_application
+from src.commands.models import CreditAnalysisCompletedCommand, SubmitApplicationCommand
 from src.models.events import DomainError
-
-
-def _resolve_database_url() -> str:
-    import os
-
-    environment_database_url = os.getenv("DATABASE_URL")
-    if environment_database_url:
-        return environment_database_url
-
-    env_file = Path(".env")
-    if env_file.exists():
-        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            if key.strip() == "DATABASE_URL" and value.strip():
-                return value.strip().strip('"').strip("'")
-
-    raise RuntimeError("DATABASE_URL must be set for handler tests")
+from tests.fixtures.postgres import create_connected_event_store
 
 
 @pytest.mark.asyncio
 async def test_submit_handler_rejects_duplicate_submission_without_appending() -> None:
-    event_store = EventStore(dsn=_resolve_database_url())
-    await event_store.connect()
+    event_store = await create_connected_event_store()
     try:
-        await event_store.apply_schema("src/schema.sql")
-
         application_id = f"app-{uuid4()}"
         stream_id = f"loan:{application_id}"
 
@@ -74,11 +46,8 @@ async def test_submit_handler_rejects_duplicate_submission_without_appending() -
 
 @pytest.mark.asyncio
 async def test_credit_analysis_handler_rejects_without_session_context_and_no_append() -> None:
-    event_store = EventStore(dsn=_resolve_database_url())
-    await event_store.connect()
+    event_store = await create_connected_event_store()
     try:
-        await event_store.apply_schema("src/schema.sql")
-
         application_id = f"app-{uuid4()}"
         session_id = f"session-{uuid4()}"
 

@@ -1,51 +1,23 @@
 from __future__ import annotations
 
-import os
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
 from src.aggregates.agent_session import AgentSession
 from src.aggregates.loan_application import LoanApplication
-from src.commands.handlers import (
-    AGENT_SESSION_CONTEXT_LOADED,
-    CreditAnalysisCompletedCommand,
-    SubmitApplicationCommand,
-    handle_credit_analysis_completed,
-    handle_submit_application,
-)
-from src.event_store import EventStore
-from src.models.events import BaseEvent
-
-
-def _resolve_database_url() -> str:
-    environment_database_url = os.getenv("DATABASE_URL")
-    if environment_database_url:
-        return environment_database_url
-
-    env_file = Path(".env")
-    if env_file.exists():
-        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            if key.strip() == "DATABASE_URL" and value.strip():
-                return value.strip().strip('"').strip("'")
-
-    raise RuntimeError("DATABASE_URL must be set for integration tests")
+from src.commands.handlers import handle_credit_analysis_completed, handle_submit_application
+from src.commands.models import CreditAnalysisCompletedCommand, SubmitApplicationCommand
+from src.models.domain_event_types import AGENT_SESSION_CONTEXT_LOADED
+from src.models.events import DomainError
+from tests.fixtures.domain_events import build_base_event
+from tests.fixtures.postgres import create_connected_event_store
 
 
 @pytest.mark.asyncio
 async def test_handle_submit_application_persists_and_replays_from_real_store() -> None:
-    database_url = _resolve_database_url()
-
-    event_store = EventStore(dsn=database_url)
-    await event_store.connect()
+    event_store = await create_connected_event_store()
     try:
-        await event_store.apply_schema("src/schema.sql")
-
         application_id = f"app-{uuid4()}"
         command = SubmitApplicationCommand(
             application_id=application_id,
@@ -70,13 +42,8 @@ async def test_handle_submit_application_persists_and_replays_from_real_store() 
 
 @pytest.mark.asyncio
 async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_replays() -> None:
-    database_url = _resolve_database_url()
-
-    event_store = EventStore(dsn=database_url)
-    await event_store.connect()
+    event_store = await create_connected_event_store()
     try:
-        await event_store.apply_schema("src/schema.sql")
-
         application_id = f"app-{uuid4()}"
         session_id = f"session-{uuid4()}"
 
@@ -93,11 +60,9 @@ async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_
         await event_store.append(
             stream_id=session_stream_id,
             events=[
-                BaseEvent(
+                build_base_event(
                     event_type=AGENT_SESSION_CONTEXT_LOADED,
-                    event_version=1,
                     payload={"session_id": session_id, "context_source": "test"},
-                    metadata={},
                 )
             ],
             expected_version=0,
@@ -129,5 +94,59 @@ async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_
         assert replayed_loan.last_credit_result == "approved"
         assert replayed_session.context_loaded is True
         assert replayed_session.credit_analysis_completed is True
+    finally:
+        await event_store.close()
+
+
+@pytest.mark.asyncio
+async def test_credit_analysis_completed_is_atomic_when_session_stream_is_archived() -> None:
+    event_store = await create_connected_event_store()
+    try:
+        application_id = f"app-{uuid4()}"
+        session_id = f"session-{uuid4()}"
+
+        await handle_submit_application(
+            SubmitApplicationCommand(
+                application_id=application_id,
+                applicant_id="applicant-atomicity",
+                requested_amount=9000.0,
+            ),
+            event_store,
+        )
+
+        session_stream_id = f"agent-session:{session_id}"
+        await event_store.append(
+            stream_id=session_stream_id,
+            events=[
+                build_base_event(
+                    event_type=AGENT_SESSION_CONTEXT_LOADED,
+                    payload={"session_id": session_id, "context_source": "test"},
+                )
+            ],
+            expected_version=0,
+            stream_metadata={"session_id": session_id},
+        )
+        await event_store.archive_stream(session_stream_id, archived_by="test", reason="atomicity-check")
+
+        loan_stream_id = f"loan:{application_id}"
+        version_before = await event_store.stream_version(loan_stream_id)
+
+        with pytest.raises(DomainError, match="archived"):
+            await handle_credit_analysis_completed(
+                CreditAnalysisCompletedCommand(
+                    application_id=application_id,
+                    session_id=session_id,
+                    decision="approved",
+                    score_band="A",
+                ),
+                event_store,
+            )
+
+        version_after = await event_store.stream_version(loan_stream_id)
+        loan_events = await event_store.load_stream(loan_stream_id)
+
+        assert version_before == 1
+        assert version_after == 1
+        assert all(event.event_type != "loan.credit_analysis_completed" for event in loan_events)
     finally:
         await event_store.close()
