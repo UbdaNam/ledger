@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -9,13 +10,21 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
-from models.events import (
+from src.models.events import (
     BaseEvent,
     DomainError,
     OptimisticConcurrencyError,
     StoredEvent,
     StreamMetadata,
 )
+
+
+@dataclass(frozen=True)
+class StreamAppendRequest:
+    stream_id: str
+    events: list[BaseEvent]
+    expected_version: int
+    stream_metadata: dict[str, Any] | None = None
 
 
 class EventStore:
@@ -63,123 +72,167 @@ class EventStore:
         expected_version: int,
         stream_metadata: dict[str, Any] | None = None,
     ) -> list[StoredEvent]:
-        normalized_stream_id = stream_id.strip()
-        if not normalized_stream_id:
-            raise DomainError("stream_id must not be empty")
-        if expected_version < 0:
-            raise DomainError("expected_version must be >= 0")
-
         buffered_events = list(events)
-        if not buffered_events:
-            raise DomainError("append requires at least one event")
+        result = await self.append_to_streams_atomic(
+            [
+                StreamAppendRequest(
+                    stream_id=stream_id,
+                    events=buffered_events,
+                    expected_version=expected_version,
+                    stream_metadata=stream_metadata,
+                )
+            ]
+        )
+        return result
+
+    async def append_to_streams_atomic(self, requests: Iterable[StreamAppendRequest]) -> list[StoredEvent]:
+        buffered_requests = list(requests)
+        if not buffered_requests:
+            raise DomainError("append_to_streams_atomic requires at least one request")
+
+        normalized_requests: list[StreamAppendRequest] = []
+        seen_stream_ids: set[str] = set()
+        for request in buffered_requests:
+            normalized_stream_id = request.stream_id.strip()
+            if not normalized_stream_id:
+                raise DomainError("stream_id must not be empty")
+            if request.expected_version < 0:
+                raise DomainError("expected_version must be >= 0")
+
+            buffered_events = list(request.events)
+            if not buffered_events:
+                raise DomainError("append requires at least one event per stream")
+            if normalized_stream_id in seen_stream_ids:
+                raise DomainError(f"duplicate stream_id in atomic append request: {normalized_stream_id}")
+
+            seen_stream_ids.add(normalized_stream_id)
+            normalized_requests.append(
+                StreamAppendRequest(
+                    stream_id=normalized_stream_id,
+                    events=buffered_events,
+                    expected_version=request.expected_version,
+                    stream_metadata=request.stream_metadata,
+                )
+            )
 
         conn = await self._acquire()
         try:
             async with conn.transaction():
-                await conn.execute(
-                    """
-                    INSERT INTO event_streams (stream_id)
-                    VALUES ($1)
-                    ON CONFLICT (stream_id) DO NOTHING
-                    """,
-                    normalized_stream_id,
-                )
+                stream_ids_in_lock_order = sorted(request.stream_id for request in normalized_requests)
+                for stream_id in stream_ids_in_lock_order:
+                    await conn.execute(
+                        """
+                        INSERT INTO event_streams (stream_id)
+                        VALUES ($1)
+                        ON CONFLICT (stream_id) DO NOTHING
+                        """,
+                        stream_id,
+                    )
 
-                stream_row = await conn.fetchrow(
+                stream_rows = await conn.fetch(
                     """
                     SELECT stream_id, current_version, is_archived, metadata, created_at, updated_at, archived_at
                     FROM event_streams
-                    WHERE stream_id = $1
+                    WHERE stream_id = ANY($1::text[])
+                    ORDER BY stream_id ASC
                     FOR UPDATE
                     """,
-                    normalized_stream_id,
+                    stream_ids_in_lock_order,
                 )
-                if stream_row is None:
-                    raise DomainError(f"stream not found after initialization: {normalized_stream_id}")
+                stream_row_map = {str(row["stream_id"]): row for row in stream_rows}
 
-                actual_version = int(stream_row["current_version"])
-                if bool(stream_row["is_archived"]):
-                    raise DomainError(f"stream '{normalized_stream_id}' is archived")
-                if expected_version != actual_version:
-                    raise OptimisticConcurrencyError(normalized_stream_id, expected_version, actual_version)
+                for request in normalized_requests:
+                    stream_row = stream_row_map.get(request.stream_id)
+                    if stream_row is None:
+                        raise DomainError(f"stream not found after initialization: {request.stream_id}")
+
+                    actual_version = int(stream_row["current_version"])
+                    if bool(stream_row["is_archived"]):
+                        raise DomainError(f"stream '{request.stream_id}' is archived")
+                    if request.expected_version != actual_version:
+                        raise OptimisticConcurrencyError(request.stream_id, request.expected_version, actual_version)
 
                 persisted_events: list[StoredEvent] = []
-                for offset, event in enumerate(buffered_events, start=1):
-                    event_id = uuid4()
-                    stream_position = actual_version + offset
-                    payload = _canonicalize_json(event.payload)
-                    metadata = _canonicalize_json(event.metadata)
+                for request in normalized_requests:
+                    stream_row = stream_row_map[request.stream_id]
+                    actual_version = int(stream_row["current_version"])
 
-                    inserted = await conn.fetchrow(
-                        """
-                        INSERT INTO events (
+                    for offset, event in enumerate(request.events, start=1):
+                        event_id = uuid4()
+                        stream_position = actual_version + offset
+                        payload = _canonicalize_json(event.payload)
+                        metadata = _canonicalize_json(event.metadata)
+
+                        inserted = await conn.fetchrow(
+                            """
+                            INSERT INTO events (
+                                event_id,
+                                stream_id,
+                                stream_position,
+                                event_type,
+                                event_version,
+                                payload,
+                                metadata
+                            )
+                            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)
+                            RETURNING
+                                event_id,
+                                stream_id,
+                                stream_position,
+                                global_position,
+                                event_type,
+                                event_version,
+                                payload,
+                                metadata,
+                                recorded_at
+                            """,
                             event_id,
-                            stream_id,
+                            request.stream_id,
                             stream_position,
-                            event_type,
-                            event_version,
-                            payload,
-                            metadata
+                            event.event_type,
+                            event.event_version,
+                            _to_canonical_json_text(payload),
+                            _to_canonical_json_text(metadata),
                         )
-                        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)
-                        RETURNING
-                            event_id,
-                            stream_id,
-                            stream_position,
-                            global_position,
-                            event_type,
-                            event_version,
-                            payload,
-                            metadata,
-                            recorded_at
-                        """,
-                        event_id,
-                        normalized_stream_id,
-                        stream_position,
-                        event.event_type,
-                        event.event_version,
-                        _to_canonical_json_text(payload),
-                        _to_canonical_json_text(metadata),
-                    )
-                    if inserted is None:
-                        raise DomainError("failed to insert event")
+                        if inserted is None:
+                            raise DomainError("failed to insert event")
+
+                        await conn.execute(
+                            """
+                            INSERT INTO outbox (
+                                event_id,
+                                stream_id,
+                                global_position,
+                                payload,
+                                metadata
+                            )
+                            VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)
+                            """,
+                            inserted["event_id"],
+                            inserted["stream_id"],
+                            inserted["global_position"],
+                            _to_canonical_json_text(payload),
+                            _to_canonical_json_text(metadata),
+                        )
+
+                        persisted_events.append(_to_stored_event(inserted))
+
+                    next_version = actual_version + len(request.events)
+                    merged_stream_metadata = _normalize_json_object(stream_row["metadata"])
+                    if request.stream_metadata:
+                        merged_stream_metadata.update(_canonicalize_json(request.stream_metadata))
 
                     await conn.execute(
                         """
-                        INSERT INTO outbox (
-                            event_id,
-                            stream_id,
-                            global_position,
-                            payload,
-                            metadata
-                        )
-                        VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)
+                        UPDATE event_streams
+                        SET current_version = $2,
+                            metadata = $3::jsonb
+                        WHERE stream_id = $1
                         """,
-                        inserted["event_id"],
-                        inserted["stream_id"],
-                        inserted["global_position"],
-                        _to_canonical_json_text(payload),
-                        _to_canonical_json_text(metadata),
+                        request.stream_id,
+                        next_version,
+                        _to_canonical_json_text(merged_stream_metadata),
                     )
-
-                    persisted_events.append(_to_stored_event(inserted))
-
-                next_version = actual_version + len(buffered_events)
-                merged_stream_metadata = _normalize_json_object(stream_row["metadata"])
-                if stream_metadata:
-                    merged_stream_metadata.update(_canonicalize_json(stream_metadata))
-
-                await conn.execute(
-                    """
-                    UPDATE event_streams
-                    SET current_version = $2,
-                        metadata = $3::jsonb
-                    WHERE stream_id = $1
-                    """,
-                    normalized_stream_id,
-                    next_version,
-                    _to_canonical_json_text(merged_stream_metadata),
-                )
 
                 return persisted_events
         finally:

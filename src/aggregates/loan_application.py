@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from src.models.domain_event_types import (
+    LOAN_APPLICATION_SUBMITTED,
+    LOAN_CREDIT_ANALYSIS_COMPLETED,
+)
 from src.models.events import BaseEvent, DomainError, StoredEvent
-
-
-LOAN_APPLICATION_SUBMITTED = "loan.application_submitted"
-LOAN_CREDIT_ANALYSIS_COMPLETED = "loan.credit_analysis_completed"
 
 
 @dataclass(frozen=True)

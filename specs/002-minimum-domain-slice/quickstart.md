@@ -70,7 +70,8 @@
 - Test command executed:
   - `python -m pytest tests/unit/test_loan_application.py tests/unit/test_agent_session.py tests/unit/test_command_handlers_unit.py tests/integration/test_command_handlers_integration.py -q`
 - Result:
-  - `12 passed in 66.02s`
+  - `13 passed`
 - Replay/persistence evidence:
   - Handlers append through real `EventStore` only.
   - Integration tests assert persisted events in PostgreSQL streams and replay aggregate state from loaded history.
+  - Integration includes atomicity regression: if session stream append is invalid (archived), loan stream event is not partially persisted.

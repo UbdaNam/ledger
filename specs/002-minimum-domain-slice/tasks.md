@@ -17,9 +17,9 @@
 
 **Purpose**: Create Feature 2 module layout and test scaffolding entrypoints.
 
-- [ ] T001 Create aggregate package initialization in src/aggregates/**init**.py
-- [ ] T002 Create command package initialization in src/commands/**init**.py
-- [ ] T003 [P] Create domain test package initialization in tests/unit/**init**.py and tests/integration/**init**.py
+- [x] T001 Create aggregate package initialization in src/aggregates/**init**.py
+- [x] T002 Create command package initialization in src/commands/**init**.py
+- [x] T003 [P] Create domain test package initialization in tests/unit/**init**.py and tests/integration/**init**.py
 
 ---
 
@@ -29,10 +29,10 @@
 
 **⚠️ CRITICAL**: No user story implementation starts before this phase completes.
 
-- [x] T004 Implement minimum event catalog constants (`loan.application_submitted`, `loan.credit_analysis_completed`, `agent.session_context_loaded`, `agent.credit_analysis_completed`) in src/commands/handlers.py
-- [ ] T005 Implement command DTOs (`SubmitApplicationCommand`, `CreditAnalysisCompletedCommand`) and command result model in src/commands/models.py
-- [ ] T006 [P] Add shared domain event factory helpers for tests in tests/fixtures/domain_events.py
-- [ ] T007 [P] Add PostgreSQL integration fixture helpers for handler tests in tests/fixtures/postgres.py
+- [x] T004 Implement minimum event catalog constants (`loan.application_submitted`, `loan.credit_analysis_completed`, `agent.session_context_loaded`, `agent.credit_analysis_completed`) in src/models/domain_event_types.py
+- [x] T005 Implement command DTOs (`SubmitApplicationCommand`, `CreditAnalysisCompletedCommand`) and command result model in src/commands/models.py
+- [x] T006 [P] Add shared domain event factory helpers for tests in tests/fixtures/domain_events.py
+- [x] T007 [P] Add PostgreSQL integration fixture helpers for handler tests in tests/fixtures/postgres.py
 
 **Checkpoint**: Event catalog and shared command/test foundations are complete.
 
