@@ -1,0 +1,24 @@
+[project]
+name = "ledger-event-store-core"
+version = "0.1.0"
+description = "Agentic Event Store & Enterprise Audit Infrastructure - Feature 1 Event Store Core"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "asyncpg>=0.30.0",
+  "pydantic>=2.11.0"
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3.0",
+  "pytest-asyncio>=0.26.0"
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.uv]
+package = false
