@@ -7,6 +7,7 @@ This repository currently delivers an interim, production-aligned backend baseli
 - Feature 1: PostgreSQL-backed append-only EventStore
 - Feature 2: Minimum domain slice (`LoanApplication`, `AgentSession`) with command handlers
 - Feature 3: Real DB-backed concurrency proof and submission-readiness artifacts
+- Feature 4: Compliance and audit governance write-side (`ComplianceRecord`, `AuditLedger`) with replay and traceability verification
 
 ## Governance
 
@@ -103,7 +104,8 @@ For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL
 
 ## Scope boundaries (interim)
 
-Implemented now: EventStore core, minimum domain slice, and readiness/concurrency proof artifacts.
+Implemented now: EventStore core, minimum domain slice, readiness/concurrency proof artifacts,
+and compliance/audit write-side governance with replay + traceability tests.
 
-Explicitly deferred: ComplianceRecord, AuditLedger, projection expansion, MCP, Streamlit,
+Explicitly deferred: projection expansion, MCP, Streamlit,
 LangGraph, upcasting, integrity subsystem/dashboard.

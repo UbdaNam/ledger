@@ -16,6 +16,7 @@ from src.models.events import (
     OptimisticConcurrencyError,
     StoredEvent,
     StreamMetadata,
+    normalize_trace_metadata,
 )
 
 
@@ -153,6 +154,8 @@ class EventStore:
                         raise OptimisticConcurrencyError(request.stream_id, request.expected_version, actual_version)
 
                 persisted_events: list[StoredEvent] = []
+                operation_correlation_id = str(uuid4())
+                operation_causation_id = str(uuid4())
                 for request in normalized_requests:
                     stream_row = stream_row_map[request.stream_id]
                     actual_version = int(stream_row["current_version"])
@@ -161,7 +164,13 @@ class EventStore:
                         event_id = uuid4()
                         stream_position = actual_version + offset
                         payload = _canonicalize_json(event.payload)
-                        metadata = _canonicalize_json(event.metadata)
+                        metadata = _canonicalize_json(
+                            normalize_trace_metadata(
+                                _canonicalize_json(event.metadata),
+                                default_correlation_id=operation_correlation_id,
+                                default_causation_id=operation_causation_id,
+                            )
+                        )
 
                         inserted = await conn.fetchrow(
                             """

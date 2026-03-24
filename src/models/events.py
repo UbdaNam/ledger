@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 
 class DomainError(Exception):
     """Base domain error for expected event-store failures."""
+
+
+CORRELATION_ID_KEY = "correlation_id"
+CAUSATION_ID_KEY = "causation_id"
 
 
 class OptimisticConcurrencyError(DomainError):
@@ -87,3 +91,140 @@ class StreamMetadata(BaseModel):
         if not normalized:
             raise ValueError("stream_id must not be empty")
         return normalized
+
+
+VALID_COMPLIANCE_OUTCOMES = {"pass", "fail", "waived"}
+
+
+class ComplianceRecordInitializedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    application_id: str
+
+    @field_validator("application_id")
+    @classmethod
+    def validate_application_id(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("application_id must not be empty")
+        return normalized
+
+
+class ComplianceCheckRecordedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    application_id: str
+    check_name: str
+    outcome: str
+    details: dict[str, Any] | None = None
+
+    @field_validator("application_id", "check_name")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("text field must not be empty")
+        return normalized
+
+    @field_validator("outcome")
+    @classmethod
+    def validate_outcome(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in VALID_COMPLIANCE_OUTCOMES:
+            raise ValueError(f"outcome must be one of {sorted(VALID_COMPLIANCE_OUTCOMES)}")
+        return normalized
+
+
+class ComplianceReadinessMarkedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    application_id: str
+    reason: str
+
+    @field_validator("application_id", "reason")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("text field must not be empty")
+        return normalized
+
+
+class AuditLedgerInitializedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    audit_ledger_id: str
+
+    @field_validator("audit_ledger_id")
+    @classmethod
+    def validate_audit_ledger_id(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("audit_ledger_id must not be empty")
+        return normalized
+
+
+class AuditEntryRecordedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    audit_ledger_id: str
+    action_type: str
+    actor_type: str
+    action_payload: dict[str, Any]
+    linked_stream_id: str | None = None
+    linked_event_reference: str | None = None
+
+    @field_validator("audit_ledger_id", "action_type", "actor_type")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("text field must not be empty")
+        return normalized
+
+
+class AuditLinkChainExtendedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    audit_ledger_id: str
+    linked_stream_id: str
+    linked_event_reference: str
+
+    @field_validator("audit_ledger_id", "linked_stream_id", "linked_event_reference")
+    @classmethod
+    def validate_non_empty_text(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("text field must not be empty")
+        return normalized
+
+
+def normalize_trace_metadata(
+    metadata: dict[str, Any] | None,
+    *,
+    default_correlation_id: str,
+    default_causation_id: str,
+) -> dict[str, Any]:
+    normalized_metadata: dict[str, Any] = dict(metadata or {})
+
+    correlation = str(normalized_metadata.get(CORRELATION_ID_KEY, default_correlation_id)).strip()
+    causation = str(normalized_metadata.get(CAUSATION_ID_KEY, default_causation_id)).strip()
+
+    if not correlation:
+        raise DomainError("correlation_id must not be empty")
+    if not causation:
+        raise DomainError("causation_id must not be empty")
+
+    normalized_metadata[CORRELATION_ID_KEY] = correlation
+    normalized_metadata[CAUSATION_ID_KEY] = causation
+    return normalized_metadata
+
+
+PayloadModelT = TypeVar("PayloadModelT", bound=BaseModel)
+
+
+def parse_payload(model_type: type[PayloadModelT], payload: dict[str, Any], *, context: str) -> PayloadModelT:
+    try:
+        return model_type.model_validate(payload)
+    except ValidationError as exc:
+        raise DomainError(f"invalid payload for {context}: {exc}") from exc

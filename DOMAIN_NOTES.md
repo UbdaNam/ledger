@@ -42,6 +42,8 @@ Aggregate boundaries are consistency boundaries, not structural groupings.
 
 - `LoanApplication`
 - `AgentSession`
+- `ComplianceRecord`
+- `AuditLedger`
 
 ### Design Reasoning
 
@@ -210,16 +212,22 @@ Without these protections:
 - PostgreSQL-backed Event Store
 - optimistic concurrency control
 - cross-stream atomic append
+- event trace metadata hardening (`correlation_id`, `causation_id`) on persisted command-flow events
 - `LoanApplication` aggregate
 - `AgentSession` aggregate
+- explicit `AgentSession` `context_model_version` tracking with guarded completion checks
+- clearer aggregate lifecycle readability via derived lifecycle phases
+- `ComplianceRecord` aggregate with explicit compliance lifecycle/readiness guards
+- `AuditLedger` aggregate with causal trace-link invariants and replayable link chain state
+- compliance/audit command models and handlers through real EventStore append paths
+- compliance/audit replay + traceability integration verification
 - command handlers
 - real integration tests
 - concurrency proof test
+- loser-side concurrency handling documented/tested as reload → replay → re-evaluate (no blind retry)
 
 ### Not Yet Implemented (Deferred)
 
-- `ComplianceRecord`
-- `AuditLedger`
 - projections / read models
 - MCP server
 - Streamlit dashboard
@@ -233,6 +241,8 @@ Without these protections:
 - all state is derived from event replay
 - aggregates enforce domain invariants
 - handlers remain thin orchestration layers
+- handlers propagate trace metadata through real EventStore append paths
+- guarded completion flows require explicit model-version compatibility when context is versioned
 - no fake execution or simulated persistence
 - correctness is prioritized over performance
 
@@ -248,6 +258,76 @@ This system demonstrates a correct implementation of:
 The current implementation provides a strong foundation for extending into:
 
 - projections
-- audit systems
 - distributed processing
 - full enterprise audit infrastructure
+
+## 11. Compliance Record & Audit Ledger (Implemented in Feature 4)
+
+### ComplianceRecord
+
+- Event-sourced aggregate keyed by application context.
+- Tracks check outcomes and explicit lifecycle states (`uninitialized`, `initialized`,
+  `checks_recorded`, `blocked`, `ready`).
+- Readiness progression is guarded by domain invariants (no readiness without
+  required checks; no readiness with failing checks).
+
+### AuditLedger
+
+- Event-sourced aggregate keyed by ledger context.
+- Captures replayable audit entries and explicit link-chain extensions.
+- Enforces non-orphan rules: audit entries require explicit trace context
+  (`correlation_id`/`causation_id`) or concrete stream/event linkage.
+
+### Handler and Traceability Behavior
+
+- Compliance and audit handlers follow load → replay → decide → append via the
+  real PostgreSQL-backed EventStore path.
+- Trace metadata is preserved across related compliance/audit streams, enabling
+  coherent cross-stream causality inspection.
+
+### Scope Discipline Confirmation
+
+Feature 4 remains write-side governance work only. Deferred components remain
+out of scope: projections/read models, MCP, Streamlit, LangGraph orchestration,
+upcasting implementation, and integrity subsystem.
+
+## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
+
+### Event Metadata Traceability
+
+- Newly appended command-flow events now carry explicit trace metadata:
+  - `correlation_id`
+  - `causation_id`
+- Handlers act as metadata ingress points and propagate trace metadata through real
+  EventStore append paths.
+- EventStore persistence path normalizes metadata so trace fields are consistently
+  present in persisted event history.
+
+### AgentSession Model-Version Guards
+
+- `AgentSession` now tracks `context_model_version` when session context is loaded.
+- Completion guard behavior enforces model-version assumptions:
+  - rejects missing expected model version when guarded context exists
+  - rejects mismatched model versions
+  - prevents ambiguous guarded completion flows
+
+### Lifecycle/State Clarity
+
+- Lifecycle readability was refined without adding new aggregates or event types:
+  - `LoanApplication.lifecycle_phase` (`initialized`, `submitted`, `credit_analysis_completed`)
+  - `AgentSession.lifecycle_phase` (`initialized`, `context_loaded`, `credit_analysis_completed`)
+- Existing event-driven invariants and replay semantics remain unchanged.
+
+### Concurrency Loser Correctness Path
+
+- For optimistic concurrency loser outcomes in completion flow, behavior is explicit:
+  - reload latest history
+  - replay aggregate state
+  - re-evaluate decision validity
+- Blind retry append is not performed.
+
+### Scope Discipline Confirmation
+
+Feature 3.1 remains a hardening pass only and does not implement deferred final-scope
+components (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph,
+upcasting implementation, integrity subsystem).
