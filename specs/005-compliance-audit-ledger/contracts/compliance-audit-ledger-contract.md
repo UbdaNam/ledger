@@ -133,3 +133,12 @@ Given ordered event history for a stream:
 - replay MUST reconstruct identical aggregate state deterministically
 - unknown events for that aggregate type MUST be ignored safely
 - no direct state mutation outside `apply_*` transitions is allowed
+
+## Explicitly Deferred (Out of Scope for Feature 4)
+
+- projections/read-model implementation
+- MCP integration
+- Streamlit/dashboard work
+- LangGraph/orchestration expansion
+- event upcasting pipeline
+- integrity subsystem implementation

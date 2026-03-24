@@ -56,3 +56,29 @@ All previously unknown items in technical context are resolved:
 - Storage/testing: real PostgreSQL via existing EventStore + pytest integration
 - Integration pattern: extend current aggregate/handler architecture without introducing new platform layers
 - Scope boundaries: explicitly preserved and documented
+
+## Phase 1 Review Findings (Implemented)
+
+- Metadata normalization review confirmed event metadata is normalized in
+  `src/models/events.py` and persisted through `src/event_store.py` append paths.
+- Handler orchestration review confirmed existing write path remains
+  load → replay → decide → append and is now mirrored for compliance/audit flows
+  in `src/commands/handlers.py`.
+- Aggregate interaction review confirmed compliance and audit aggregates remain
+  write-side invariant owners while handlers stay orchestration-focused.
+- Supporting definitions were added in `src/models/domain_event_types.py`,
+  typed payload models in `src/models/events.py`, and reusable fixture builders in
+  `tests/fixtures/domain_events.py`.
+
+## Scope Safety Verification (Post-Implementation)
+
+Checked `src/` and `tests/` after implementation and confirmed **not introduced**:
+
+- projections/read-model infrastructure
+- MCP integration
+- Streamlit/dashboard code
+- LangGraph/orchestration expansion
+- upcasting pipeline implementation
+- integrity subsystem work
+
+Feature delivery remains strictly focused on write-side governance and traceability.

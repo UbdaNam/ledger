@@ -81,6 +81,16 @@ Event payload strategy:
 - Use atomic multi-stream append only where a single governance action must mutate more than one stream together.
 - Keep business rules inside aggregates/handlers (not docs/UI or external orchestration glue).
 
+## Implementation Alignment Notes (Phase 1 Findings Applied)
+
+- Existing `LoanApplication` and `AgentSession` orchestration remained unchanged for
+  prior features, while new compliance/audit flows were added as parallel,
+  narrowly-scoped handlers.
+- `ComplianceRecord` and `AuditLedger` are connected through trace metadata and
+  explicit link references, not projection-side coupling.
+- Supporting event catalogs and payload validators were implemented in
+  `src/models/domain_event_types.py` and `src/models/events.py`.
+
 ## Replay Determinism Strategy
 
 - ComplianceRecord and AuditLedger apply methods are pure replay transitions.
@@ -164,6 +174,13 @@ add only the minimal domain files/tests needed for compliance and audit aggregat
 - [x] No fake execution paths introduced.
 - [x] Business rules stay in domain logic.
 - [x] Scope discipline maintained (no deferred infrastructure implementation).
+
+## Completion Constitution Re-check
+
+- [x] Event truth remains primary through real EventStore-backed replay.
+- [x] No fabricated compliance outcomes or audit trails were introduced.
+- [x] Compliance and audit invariants are enforced in aggregates/handlers.
+- [x] Deferred components (projections/MCP/Streamlit/LangGraph/upcasting/integrity) remain out of scope.
 
 ## Complexity Tracking
 

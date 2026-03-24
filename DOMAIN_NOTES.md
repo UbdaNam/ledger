@@ -42,6 +42,8 @@ Aggregate boundaries are consistency boundaries, not structural groupings.
 
 - `LoanApplication`
 - `AgentSession`
+- `ComplianceRecord`
+- `AuditLedger`
 
 ### Design Reasoning
 
@@ -215,6 +217,10 @@ Without these protections:
 - `AgentSession` aggregate
 - explicit `AgentSession` `context_model_version` tracking with guarded completion checks
 - clearer aggregate lifecycle readability via derived lifecycle phases
+- `ComplianceRecord` aggregate with explicit compliance lifecycle/readiness guards
+- `AuditLedger` aggregate with causal trace-link invariants and replayable link chain state
+- compliance/audit command models and handlers through real EventStore append paths
+- compliance/audit replay + traceability integration verification
 - command handlers
 - real integration tests
 - concurrency proof test
@@ -222,8 +228,6 @@ Without these protections:
 
 ### Not Yet Implemented (Deferred)
 
-- `ComplianceRecord`
-- `AuditLedger`
 - projections / read models
 - MCP server
 - Streamlit dashboard
@@ -254,9 +258,38 @@ This system demonstrates a correct implementation of:
 The current implementation provides a strong foundation for extending into:
 
 - projections
-- audit systems
 - distributed processing
 - full enterprise audit infrastructure
+
+## 11. Compliance Record & Audit Ledger (Implemented in Feature 4)
+
+### ComplianceRecord
+
+- Event-sourced aggregate keyed by application context.
+- Tracks check outcomes and explicit lifecycle states (`uninitialized`, `initialized`,
+  `checks_recorded`, `blocked`, `ready`).
+- Readiness progression is guarded by domain invariants (no readiness without
+  required checks; no readiness with failing checks).
+
+### AuditLedger
+
+- Event-sourced aggregate keyed by ledger context.
+- Captures replayable audit entries and explicit link-chain extensions.
+- Enforces non-orphan rules: audit entries require explicit trace context
+  (`correlation_id`/`causation_id`) or concrete stream/event linkage.
+
+### Handler and Traceability Behavior
+
+- Compliance and audit handlers follow load → replay → decide → append via the
+  real PostgreSQL-backed EventStore path.
+- Trace metadata is preserved across related compliance/audit streams, enabling
+  coherent cross-stream causality inspection.
+
+### Scope Discipline Confirmation
+
+Feature 4 remains write-side governance work only. Deferred components remain
+out of scope: projections/read models, MCP, Streamlit, LangGraph orchestration,
+upcasting implementation, and integrity subsystem.
 
 ## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
 
