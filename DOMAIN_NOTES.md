@@ -210,11 +210,15 @@ Without these protections:
 - PostgreSQL-backed Event Store
 - optimistic concurrency control
 - cross-stream atomic append
+- event trace metadata hardening (`correlation_id`, `causation_id`) on persisted command-flow events
 - `LoanApplication` aggregate
 - `AgentSession` aggregate
+- explicit `AgentSession` `context_model_version` tracking with guarded completion checks
+- clearer aggregate lifecycle readability via derived lifecycle phases
 - command handlers
 - real integration tests
 - concurrency proof test
+- loser-side concurrency handling documented/tested as reload → replay → re-evaluate (no blind retry)
 
 ### Not Yet Implemented (Deferred)
 
@@ -233,6 +237,8 @@ Without these protections:
 - all state is derived from event replay
 - aggregates enforce domain invariants
 - handlers remain thin orchestration layers
+- handlers propagate trace metadata through real EventStore append paths
+- guarded completion flows require explicit model-version compatibility when context is versioned
 - no fake execution or simulated persistence
 - correctness is prioritized over performance
 
@@ -251,3 +257,44 @@ The current implementation provides a strong foundation for extending into:
 - audit systems
 - distributed processing
 - full enterprise audit infrastructure
+
+## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
+
+### Event Metadata Traceability
+
+- Newly appended command-flow events now carry explicit trace metadata:
+  - `correlation_id`
+  - `causation_id`
+- Handlers act as metadata ingress points and propagate trace metadata through real
+  EventStore append paths.
+- EventStore persistence path normalizes metadata so trace fields are consistently
+  present in persisted event history.
+
+### AgentSession Model-Version Guards
+
+- `AgentSession` now tracks `context_model_version` when session context is loaded.
+- Completion guard behavior enforces model-version assumptions:
+  - rejects missing expected model version when guarded context exists
+  - rejects mismatched model versions
+  - prevents ambiguous guarded completion flows
+
+### Lifecycle/State Clarity
+
+- Lifecycle readability was refined without adding new aggregates or event types:
+  - `LoanApplication.lifecycle_phase` (`initialized`, `submitted`, `credit_analysis_completed`)
+  - `AgentSession.lifecycle_phase` (`initialized`, `context_loaded`, `credit_analysis_completed`)
+- Existing event-driven invariants and replay semantics remain unchanged.
+
+### Concurrency Loser Correctness Path
+
+- For optimistic concurrency loser outcomes in completion flow, behavior is explicit:
+  - reload latest history
+  - replay aggregate state
+  - re-evaluate decision validity
+- Blind retry append is not performed.
+
+### Scope Discipline Confirmation
+
+Feature 3.1 remains a hardening pass only and does not implement deferred final-scope
+components (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph,
+upcasting implementation, integrity subsystem).

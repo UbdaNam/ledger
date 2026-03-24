@@ -11,6 +11,10 @@ class DomainError(Exception):
     """Base domain error for expected event-store failures."""
 
 
+CORRELATION_ID_KEY = "correlation_id"
+CAUSATION_ID_KEY = "causation_id"
+
+
 class OptimisticConcurrencyError(DomainError):
     """Raised when expected stream version does not match persisted version."""
 
@@ -87,3 +91,24 @@ class StreamMetadata(BaseModel):
         if not normalized:
             raise ValueError("stream_id must not be empty")
         return normalized
+
+
+def normalize_trace_metadata(
+    metadata: dict[str, Any] | None,
+    *,
+    default_correlation_id: str,
+    default_causation_id: str,
+) -> dict[str, Any]:
+    normalized_metadata: dict[str, Any] = dict(metadata or {})
+
+    correlation = str(normalized_metadata.get(CORRELATION_ID_KEY, default_correlation_id)).strip()
+    causation = str(normalized_metadata.get(CAUSATION_ID_KEY, default_causation_id)).strip()
+
+    if not correlation:
+        raise DomainError("correlation_id must not be empty")
+    if not causation:
+        raise DomainError("causation_id must not be empty")
+
+    normalized_metadata[CORRELATION_ID_KEY] = correlation
+    normalized_metadata[CAUSATION_ID_KEY] = causation
+    return normalized_metadata

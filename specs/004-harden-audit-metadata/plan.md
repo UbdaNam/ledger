@@ -157,6 +157,43 @@ and tests.
 - [x] Business rules remain in aggregates/handlers.
 - [x] Scope discipline is preserved (no deferred-scope components added).
 
+## Implementation Verification (Completed)
+
+### Implemented hardening scope
+
+- Event metadata hardening completed across model/event-store/handler paths.
+- Handler metadata propagation completed for single-stream and dual-stream command flows.
+- AgentSession model-version tracking and completion guard enforcement completed.
+- LoanApplication and AgentSession lifecycle readability refinements completed.
+- Concurrency loser correctness path implemented as reload → replay → re-evaluate,
+  with explicit no-blind-retry behavior.
+
+### Real test evidence
+
+- Unit hardening suite: `18 passed`
+- Integration hardening suite: `10 passed`
+- Full suite: `30 passed`
+
+### Deferred-scope verification
+
+No accidental implementation introduced for:
+
+- ComplianceRecord
+- AuditLedger
+- projections/read-model expansion
+- MCP
+- Streamlit
+- LangGraph
+- upcasting implementation
+- integrity subsystem
+
+### Final constitution compliance re-check
+
+- [x] Event store remains primary source of truth.
+- [x] No fake execution/evidence paths introduced.
+- [x] Domain rules remain in aggregates/handlers.
+- [x] Scope discipline maintained to foundation hardening only.
+
 ## Complexity Tracking
 
 No constitution violations requiring exception handling.

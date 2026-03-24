@@ -17,11 +17,11 @@
 
 **Purpose**: Confirm what must change vs remain untouched before hardening implementation.
 
-- [ ] T001 Review current event metadata flow across src/models/events.py, src/event_store.py, and src/commands/handlers.py; record baseline gaps and untouched paths in specs/004-harden-audit-metadata/quickstart.md
-- [ ] T002 Review current AgentSession model-version handling and guard behavior in src/aggregates/agent_session.py and src/commands/handlers.py; record findings in specs/004-harden-audit-metadata/quickstart.md
-- [ ] T003 Review current aggregate lifecycle/state tracking in src/aggregates/loan_application.py and src/aggregates/agent_session.py; record refinement targets in specs/004-harden-audit-metadata/quickstart.md
-- [ ] T004 Identify exact change set vs untouched areas (schema, deferred-scope features, projection/read side) and record scope guardrail notes in specs/004-harden-audit-metadata/plan.md
-- [ ] T005 Validate baseline tests still pass before hardening start and record command/results in specs/004-harden-audit-metadata/quickstart.md
+- [X] T001 Review current event metadata flow across src/models/events.py, src/event_store.py, and src/commands/handlers.py; record baseline gaps and untouched paths in specs/004-harden-audit-metadata/quickstart.md
+- [X] T002 Review current AgentSession model-version handling and guard behavior in src/aggregates/agent_session.py and src/commands/handlers.py; record findings in specs/004-harden-audit-metadata/quickstart.md
+- [X] T003 Review current aggregate lifecycle/state tracking in src/aggregates/loan_application.py and src/aggregates/agent_session.py; record refinement targets in specs/004-harden-audit-metadata/quickstart.md
+- [X] T004 Identify exact change set vs untouched areas (schema, deferred-scope features, projection/read side) and record scope guardrail notes in specs/004-harden-audit-metadata/plan.md
+- [X] T005 Validate baseline tests still pass before hardening start and record command/results in specs/004-harden-audit-metadata/quickstart.md
 
 **Checkpoint**: Change boundaries are explicit and documented.
 
@@ -35,17 +35,17 @@
 
 ### Tests for User Story 1
 
-- [ ] T006 [P] [US1] Add unit tests for metadata normalization/validation in tests/unit/test_event_metadata_trace.py
-- [ ] T007 [P] [US1] Add integration test for submit-flow metadata persistence and loadability in tests/integration/test_event_metadata_persistence.py
-- [ ] T008 [P] [US1] Add integration test for dual-stream atomic metadata trace consistency in tests/integration/test_event_metadata_persistence.py
+- [X] T006 [P] [US1] Add unit tests for metadata normalization/validation in tests/unit/test_event_metadata_trace.py
+- [X] T007 [P] [US1] Add integration test for submit-flow metadata persistence and loadability in tests/integration/test_event_metadata_persistence.py
+- [X] T008 [P] [US1] Add integration test for dual-stream atomic metadata trace consistency in tests/integration/test_event_metadata_persistence.py
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] Refine metadata model support for consistent trace keys in src/models/events.py
-- [ ] T010 [US1] Update metadata persistence consistency in real append paths (append + append_to_streams_atomic) in src/event_store.py
-- [ ] T011 [US1] Add handler-level metadata ingress and propagation through real append calls in src/commands/models.py and src/commands/handlers.py
-- [ ] T012 [US1] Update shared test fixtures for trace metadata helpers in tests/fixtures/domain_events.py
-- [ ] T013 [US1] Run metadata-focused tests with real PostgreSQL and record acceptance evidence in specs/004-harden-audit-metadata/quickstart.md
+- [X] T009 [US1] Refine metadata model support for consistent trace keys in src/models/events.py
+- [X] T010 [US1] Update metadata persistence consistency in real append paths (append + append_to_streams_atomic) in src/event_store.py
+- [X] T011 [US1] Add handler-level metadata ingress and propagation through real append calls in src/commands/models.py and src/commands/handlers.py
+- [X] T012 [US1] Update shared test fixtures for trace metadata helpers in tests/fixtures/domain_events.py
+- [X] T013 [US1] Run metadata-focused tests with real PostgreSQL and record acceptance evidence in specs/004-harden-audit-metadata/quickstart.md
 
 **Checkpoint**: Metadata traceability is persisted and verifiable from stored events.
 
@@ -59,15 +59,15 @@
 
 ### Tests for User Story 2
 
-- [ ] T014 [P] [US2] Add unit tests for model-version context tracking and guard outcomes in tests/unit/test_agent_session_model_version.py
-- [ ] T015 [P] [US2] Add integration tests that use real persisted session history to verify model-version guard enforcement in tests/integration/test_agent_session_model_version_integration.py
+- [X] T014 [P] [US2] Add unit tests for model-version context tracking and guard outcomes in tests/unit/test_agent_session_model_version.py
+- [X] T015 [P] [US2] Add integration tests that use real persisted session history to verify model-version guard enforcement in tests/integration/test_agent_session_model_version_integration.py
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] Refine AgentSession replay/apply state to track explicit context model-version in src/aggregates/agent_session.py
-- [ ] T017 [US2] Refine command models to carry model-version assumptions where required in src/commands/models.py
-- [ ] T018 [US2] Enforce model-version guard behavior for completion flow in src/commands/handlers.py
-- [ ] T019 [US2] Run model-version guard unit/integration suite and record acceptance evidence in specs/004-harden-audit-metadata/quickstart.md
+- [X] T016 [US2] Refine AgentSession replay/apply state to track explicit context model-version in src/aggregates/agent_session.py
+- [X] T017 [US2] Refine command models to carry model-version assumptions where required in src/commands/models.py
+- [X] T018 [US2] Enforce model-version guard behavior for completion flow in src/commands/handlers.py
+- [X] T019 [US2] Run model-version guard unit/integration suite and record acceptance evidence in specs/004-harden-audit-metadata/quickstart.md
 
 **Checkpoint**: Model-version assumptions are explicit and guarded in real flows.
 
@@ -81,14 +81,14 @@
 
 ### Tests for User Story 2 (Lifecycle)
 
-- [ ] T020 [P] [US2] Add/update LoanApplication lifecycle/state progression tests in tests/unit/test_loan_application.py
-- [ ] T021 [P] [US2] Add/update AgentSession lifecycle/state progression tests in tests/unit/test_agent_session.py
+- [X] T020 [P] [US2] Add/update LoanApplication lifecycle/state progression tests in tests/unit/test_loan_application.py
+- [X] T021 [P] [US2] Add/update AgentSession lifecycle/state progression tests in tests/unit/test_agent_session.py
 
 ### Implementation for User Story 2 (Lifecycle)
 
-- [ ] T022 [US2] Refine LoanApplication lifecycle/state readability (explicit/derived progression semantics) in src/aggregates/loan_application.py
-- [ ] T023 [US2] Refine AgentSession lifecycle/state readability (explicit/derived progression semantics) in src/aggregates/agent_session.py
-- [ ] T024 [US2] Add acceptance check proving no expansion into final-scope domain complexity and record result in specs/004-harden-audit-metadata/plan.md
+- [X] T022 [US2] Refine LoanApplication lifecycle/state readability (explicit/derived progression semantics) in src/aggregates/loan_application.py
+- [X] T023 [US2] Refine AgentSession lifecycle/state readability (explicit/derived progression semantics) in src/aggregates/agent_session.py
+- [X] T024 [US2] Add acceptance check proving no expansion into final-scope domain complexity and record result in specs/004-harden-audit-metadata/plan.md
 
 **Checkpoint**: Lifecycle/state logic is clearer, readable, and still scope-disciplined.
 
@@ -102,14 +102,14 @@
 
 ### Tests for User Story 3
 
-- [ ] T025 [P] [US3] Add integration-style test for loser-side reload/replay/re-evaluate behavior using real EventStore persistence in tests/integration/test_concurrency_loser_reevaluation.py
-- [ ] T026 [P] [US3] Add negative-path test proving blind retry is not used for loser flow in tests/integration/test_concurrency_loser_reevaluation.py
+- [X] T025 [P] [US3] Add integration-style test for loser-side reload/replay/re-evaluate behavior using real EventStore persistence in tests/integration/test_concurrency_loser_reevaluation.py
+- [X] T026 [P] [US3] Add negative-path test proving blind retry is not used for loser flow in tests/integration/test_concurrency_loser_reevaluation.py
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Refine handler/orchestration loser-path behavior documentation and minimal flow hooks for re-evaluation semantics in src/commands/handlers.py
-- [ ] T028 [US3] Document operational loser-side correctness path (reload → replay → re-evaluate) in specs/004-harden-audit-metadata/quickstart.md
-- [ ] T029 [US3] Run real persistence-backed concurrency loser verification and record command/results evidence in specs/004-harden-audit-metadata/quickstart.md
+- [X] T027 [US3] Refine handler/orchestration loser-path behavior documentation and minimal flow hooks for re-evaluation semantics in src/commands/handlers.py
+- [X] T028 [US3] Document operational loser-side correctness path (reload → replay → re-evaluate) in specs/004-harden-audit-metadata/quickstart.md
+- [X] T029 [US3] Run real persistence-backed concurrency loser verification and record command/results evidence in specs/004-harden-audit-metadata/quickstart.md
 
 **Checkpoint**: Concurrency loser behavior is explicit, tested, and evidence-backed.
 
@@ -119,11 +119,11 @@
 
 **Purpose**: Keep docs accurate, verify scope discipline, and finalize constitution alignment.
 
-- [ ] T030 [P] Update DOMAIN_NOTES hardening sections for correlation/causation metadata, model-version guards, lifecycle clarity, and loser-side re-evaluation in DOMAIN_NOTES.md
-- [ ] T031 [P] Update README usage/setup only if command or behavior clarification is required by hardening changes in README.md
-- [ ] T032 Verify no accidental deferred-scope introduction (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph, upcasting, integrity) and record in specs/004-harden-audit-metadata/plan.md
-- [ ] T033 Run full suite + focused hardening verification commands and record real outputs in specs/004-harden-audit-metadata/quickstart.md
-- [ ] T034 Re-run constitution compliance check (event truth, no fake execution, domain rules in domain, scope discipline) and record final pass in specs/004-harden-audit-metadata/plan.md
+- [X] T030 [P] Update DOMAIN_NOTES hardening sections for correlation/causation metadata, model-version guards, lifecycle clarity, and loser-side re-evaluation in DOMAIN_NOTES.md
+- [X] T031 [P] Update README usage/setup only if command or behavior clarification is required by hardening changes in README.md
+- [X] T032 Verify no accidental deferred-scope introduction (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph, upcasting, integrity) and record in specs/004-harden-audit-metadata/plan.md
+- [X] T033 Run full suite + focused hardening verification commands and record real outputs in specs/004-harden-audit-metadata/quickstart.md
+- [X] T034 Re-run constitution compliance check (event truth, no fake execution, domain rules in domain, scope discipline) and record final pass in specs/004-harden-audit-metadata/plan.md
 
 **Checkpoint**: Hardening remains narrow, evidence-based, and constitution-compliant.
 

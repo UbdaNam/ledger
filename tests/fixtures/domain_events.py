@@ -21,12 +21,12 @@ def build_stored_event(*, stream_id: str, stream_position: int, event_type: str,
     )
 
 
-def build_base_event(*, event_type: str, payload: dict) -> BaseEvent:
+def build_base_event(*, event_type: str, payload: dict, metadata: dict | None = None) -> BaseEvent:
     return BaseEvent(
         event_type=event_type,
         event_version=1,
         payload=payload,
-        metadata={},
+        metadata=metadata or {},
     )
 
 

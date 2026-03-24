@@ -20,6 +20,7 @@ def test_replay_empty_stream_returns_initial_state() -> None:
     assert state.submitted is False
     assert state.credit_analysis_completed is False
     assert state.last_credit_result is None
+    assert state.lifecycle_phase == "initialized"
 
 
 def test_replay_submission_and_completion_is_deterministic() -> None:
@@ -46,6 +47,18 @@ def test_replay_submission_and_completion_is_deterministic() -> None:
     assert state_a.submitted is True
     assert state_a.credit_analysis_completed is True
     assert state_a.last_credit_result == "approved"
+    assert state_a.lifecycle_phase == "credit_analysis_completed"
+
+
+def test_lifecycle_phase_for_submitted_not_completed() -> None:
+    submitted_only = LoanApplication(
+        application_id="app-104",
+        submitted=True,
+        credit_analysis_completed=False,
+        last_credit_result=None,
+    )
+
+    assert submitted_only.lifecycle_phase == "submitted"
 
 
 def test_duplicate_submission_is_rejected() -> None:
