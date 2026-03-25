@@ -221,6 +221,8 @@ Without these protections:
 - `AuditLedger` aggregate with causal trace-link invariants and replayable link chain state
 - compliance/audit command models and handlers through real EventStore append paths
 - compliance/audit replay + traceability integration verification
+- CQRS projections/read models with checkpointed projection daemon
+- MCP server with command-side tool adapters and query-side resources
 - command handlers
 - real integration tests
 - concurrency proof test
@@ -228,12 +230,7 @@ Without these protections:
 
 ### Not Yet Implemented (Deferred)
 
-- projections / read models
-- MCP server
-- Streamlit dashboard
-- LangGraph orchestration
-- upcasting pipeline (concept only)
-- integrity system
+- bonus packaging workflows
 
 ## 8. Key Architectural Principles
 
@@ -287,9 +284,41 @@ The current implementation provides a strong foundation for extending into:
 
 ### Scope Discipline Confirmation
 
-Feature 4 remains write-side governance work only. Deferred components remain
-out of scope: projections/read models, MCP, Streamlit, LangGraph orchestration,
-upcasting implementation, and integrity subsystem.
+Feature 4 remains write-side governance work only at its original delivery stage.
+Deferred components at that stage were later implemented incrementally in
+subsequent features.
+
+## 12. CQRS Read Models & Projection Daemon (Implemented in Feature 5)
+
+### Read-side projections
+
+- `ApplicationSummaryProjection`: current application read state derived from
+  persisted loan/compliance events.
+- `AgentPerformanceProjection`: session-level context/completion metrics derived
+  from persisted session events.
+- `ComplianceAuditProjection`: compliance/audit-facing read rows derived from
+  persisted compliance and audit events.
+
+### Daemon and checkpoints
+
+- Projection daemon processes persisted events in ascending `global_position`.
+- Progress is stored in `projection_checkpoints` per projection.
+- Resume behavior is checkpoint-based and restart-safe.
+- Rebuild flow resets read tables/checkpoints and replays history deterministically.
+
+### CQRS correctness boundary
+
+- Event store remains source of truth.
+- Projections are non-authoritative and may lag.
+- Lag is explicit read-side operational metadata.
+- Write-side command correctness is independent of projection freshness.
+
+### Scope Discipline Confirmation
+
+Feature 5 remains read-side projection and operational-readiness work only.
+Deferred components at that stage were MCP, Streamlit, LangGraph,
+upcasting framework implementation, and integrity subsystem; these were
+addressed later by Features 6, 8, 9, and 10.
 
 ## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
 
@@ -328,6 +357,60 @@ upcasting implementation, and integrity subsystem.
 
 ### Scope Discipline Confirmation
 
-Feature 3.1 remains a hardening pass only and does not implement deferred final-scope
-components (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph,
-upcasting implementation, integrity subsystem).
+Feature 3.1 remains a hardening pass only and does not itself implement
+deferred final-scope components (ComplianceRecord, AuditLedger, projections,
+MCP, Streamlit, LangGraph, upcasting implementation, integrity subsystem).
+
+## 13. Upcasting, Integrity & Gas Town Recovery (Implemented in Feature 6)
+
+### Upcasting compatibility
+
+- EventStore read paths apply deterministic load-time upcasting for supported legacy versions.
+- Persisted rows remain immutable; upcasted shapes are returned in-memory only.
+- Raw-load helpers are available for immutability verification and audit comparisons.
+
+### Integrity chain
+
+- SHA-256 link-chain verification is implemented over canonical persisted event material.
+- Verification reports explicit first failing global position and expected vs actual hash on failure.
+- Controlled tamper tests validate detection behavior against real PostgreSQL-backed history.
+
+### Gas Town crash recovery
+
+- `reconstruct_agent_context()` rebuilds context from persisted `AgentSession` event history only.
+- Older history is summarized while recent critical events are preserved verbatim.
+- Recovery status is explicit:
+  - `READY_TO_CONTINUE` for safe continuation boundaries
+  - `NEEDS_RECONCILIATION` for partial/incomplete lifecycle states
+
+### Scope discipline confirmation
+
+Feature 6 implemented core upcasting/integrity/recovery capabilities only.
+Subsequent work added MCP interface coverage (Feature 8), Streamlit/dashboard UI
+(Feature 9), and LangGraph orchestration wiring (Feature 10). Deferred components
+remain: bonus packaging workflows.
+
+## 14. LangGraph Agent Execution Layer (Implemented in Feature 10)
+
+### Runtime orchestration boundary
+
+- `src/agents/runtime.py` coordinates execution and resume through MCP interfaces.
+- Graph state in `src/agents/state.py` is transient and non-authoritative.
+- Domain truth remains persisted events and projection-backed reads.
+
+### Stage execution and LLM boundaries
+
+- Stage nodes in `src/agents/nodes.py` execute MCP-backed operations only.
+- LLM usage is bounded to orchestration reasoning (`src/agents/llm_client.py`).
+- Business-rule enforcement remains in handlers/aggregates.
+
+### Recovery and safety
+
+- Resume behavior is gated by `reconstruct_agent_context()`.
+- `NEEDS_RECONCILIATION` sessions do not continue and return explicit stop status.
+- No fake completion is emitted for unsafe or failed execution paths.
+
+### Dashboard integration
+
+- Dashboard workflow actions route to agent runtime entrypoints.
+- Dashboard remains presentation-only and renders persisted/typed backend outcomes.

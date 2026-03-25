@@ -9,16 +9,22 @@ from src.commands.models import (
     CommandResult,
     CreditAnalysisCompletedCommand,
     ExtendAuditLinkChainCommand,
+    GenerateDecisionCommand,
     GovernanceCommandResult,
     InitializeAuditLedgerCommand,
     InitializeComplianceRecordCommand,
     MarkComplianceReadinessCommand,
+    RecordFraudScreeningCommand,
+    RecordHumanReviewCommand,
     RecordAuditEntryCommand,
     RecordComplianceCheckCommand,
+    StartAgentSessionCommand,
     SubmitApplicationCommand,
 )
 from src.event_store import EventStore, StreamAppendRequest
+from src.models.domain_event_types import AGENT_SESSION_CONTEXT_LOADED
 from src.models.events import (
+    BaseEvent,
     DomainError,
     OptimisticConcurrencyError,
     StoredEvent,
@@ -105,7 +111,11 @@ def _governance_command_trace_metadata(
     | MarkComplianceReadinessCommand
     | InitializeAuditLedgerCommand
     | RecordAuditEntryCommand
-    | ExtendAuditLinkChainCommand,
+    | ExtendAuditLinkChainCommand
+    | StartAgentSessionCommand
+    | RecordFraudScreeningCommand
+    | GenerateDecisionCommand
+    | RecordHumanReviewCommand,
 ) -> dict[str, str]:
     return normalize_command_trace_metadata(
         command_id=command.command_id,
@@ -398,4 +408,145 @@ async def handle_extend_audit_link_chain(
         stream_ids=(audit_stream_id,),
         appended_event_count=len(persisted_events),
         stream_versions={audit_stream_id: updated_version},
+    )
+
+
+async def handle_start_agent_session(
+    command: StartAgentSessionCommand,
+    event_store: EventStore,
+) -> GovernanceCommandResult:
+    session, _, session_stream_id = await _load_session_aggregate(event_store, command.session_id)
+    if session.context_loaded:
+        raise DomainError("agent session context is already loaded")
+
+    normalized_context_source = command.context_source.strip()
+    if not normalized_context_source:
+        raise DomainError("context_source must not be empty")
+
+    trace_metadata = _governance_command_trace_metadata(command)
+    context_loaded_event = BaseEvent(
+        event_type=AGENT_SESSION_CONTEXT_LOADED,
+        event_version=2,
+        payload={
+            "session_id": command.session_id.strip(),
+            "context_source": normalized_context_source,
+            "model_version": (command.model_version.strip() if command.model_version else None),
+        },
+        metadata=trace_metadata,
+    )
+
+    expected_version = await event_store.stream_version(session_stream_id)
+    persisted_events = await event_store.append(
+        stream_id=session_stream_id,
+        events=[context_loaded_event],
+        expected_version=expected_version,
+        stream_metadata={"session_id": command.session_id.strip()},
+    )
+    updated_version = await event_store.stream_version(session_stream_id)
+
+    return GovernanceCommandResult(
+        command_name="handle_start_agent_session",
+        stream_ids=(session_stream_id,),
+        appended_event_count=len(persisted_events),
+        stream_versions={session_stream_id: updated_version},
+    )
+
+
+async def handle_record_fraud_screening(
+    command: RecordFraudScreeningCommand,
+    event_store: EventStore,
+) -> GovernanceCommandResult:
+    return await handle_record_compliance_check(
+        RecordComplianceCheckCommand(
+            application_id=command.application_id,
+            check_name="fraud_screening",
+            outcome=command.outcome,
+            details=command.details,
+            command_id=command.command_id,
+            correlation_id=command.correlation_id,
+            causation_id=command.causation_id,
+        ),
+        event_store,
+    )
+
+
+async def handle_generate_decision(
+    command: GenerateDecisionCommand,
+    event_store: EventStore,
+) -> GovernanceCommandResult:
+    return await handle_mark_compliance_readiness(
+        MarkComplianceReadinessCommand(
+            application_id=command.application_id,
+            reason=command.reason,
+            command_id=command.command_id,
+            correlation_id=command.correlation_id,
+            causation_id=command.causation_id,
+        ),
+        event_store,
+    )
+
+
+async def handle_record_human_review(
+    command: RecordHumanReviewCommand,
+    event_store: EventStore,
+) -> GovernanceCommandResult:
+    audit_ledger_id = (command.audit_ledger_id or command.application_id).strip()
+    if not audit_ledger_id:
+        raise DomainError("audit_ledger_id must not be empty")
+
+    audit_stream_id = _audit_stream_id(audit_ledger_id)
+    if await event_store.stream_version(audit_stream_id) == 0:
+        await handle_initialize_audit_ledger(
+            InitializeAuditLedgerCommand(
+                audit_ledger_id=audit_ledger_id,
+                command_id=command.command_id,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ),
+            event_store,
+        )
+
+    compliance_stream_id = _compliance_stream_id(command.application_id)
+    compliance_history = await event_store.load_stream(compliance_stream_id)
+
+    linked_stream_id: str | None = None
+    linked_event_reference: str | None = None
+    if compliance_history:
+        linked_stream_id = compliance_stream_id
+        linked_event_reference = str(compliance_history[-1].event_id)
+    else:
+        loan_stream_id = _loan_stream_id(command.application_id)
+        loan_history = await event_store.load_stream(loan_stream_id)
+        if loan_history:
+            linked_stream_id = loan_stream_id
+            linked_event_reference = str(loan_history[-1].event_id)
+
+    if linked_stream_id is None or linked_event_reference is None:
+        raise DomainError("human review requires an existing application lifecycle event for linkage")
+
+    normalized_reviewer_id = command.reviewer_id.strip()
+    normalized_review_outcome = command.review_outcome.strip()
+    if not normalized_reviewer_id:
+        raise DomainError("reviewer_id must not be empty")
+    if not normalized_review_outcome:
+        raise DomainError("review_outcome must not be empty")
+
+    return await handle_record_audit_entry(
+        RecordAuditEntryCommand(
+            audit_ledger_id=audit_ledger_id,
+            action_type="human_review_recorded",
+            actor_type="human_reviewer",
+            action_payload={
+                "application_id": command.application_id,
+                "reviewer_id": normalized_reviewer_id,
+                "review_outcome": normalized_review_outcome,
+                "notes": command.notes,
+            },
+            linked_stream_id=linked_stream_id,
+            linked_event_reference=linked_event_reference,
+            command_id=command.command_id,
+            correlation_id=command.correlation_id,
+            causation_id=command.causation_id,
+        ),
+        event_store,
     )

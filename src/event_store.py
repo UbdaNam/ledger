@@ -18,6 +18,8 @@ from src.models.events import (
     StreamMetadata,
     normalize_trace_metadata,
 )
+from src.upcasting.registry import UpcasterRegistry
+from src.upcasting.upcasters import build_default_registry
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class EventStore:
         *,
         min_pool_size: int = 1,
         max_pool_size: int = 10,
+        upcaster_registry: UpcasterRegistry | None = None,
+        enable_upcasting: bool = True,
     ) -> None:
         self._dsn = dsn or os.getenv("DATABASE_URL")
         if not self._dsn:
@@ -44,6 +48,8 @@ class EventStore:
         self._min_pool_size = min_pool_size
         self._max_pool_size = max_pool_size
         self._pool: asyncpg.Pool | None = None
+        self._enable_upcasting = enable_upcasting
+        self._upcaster_registry = upcaster_registry or (build_default_registry() if enable_upcasting else None)
 
     async def connect(self) -> None:
         if self._pool is None:
@@ -252,6 +258,8 @@ class EventStore:
         stream_id: str,
         from_position: int = 1,
         limit: int | None = None,
+        *,
+        apply_upcasting: bool = True,
     ) -> list[StoredEvent]:
         normalized_stream_id = stream_id.strip()
         if not normalized_stream_id:
@@ -305,11 +313,18 @@ class EventStore:
                     from_position,
                     limit,
                 )
-            return [_to_stored_event(row) for row in rows]
+            stored_events = [_to_stored_event(row) for row in rows]
+            return self._upcast_events_if_needed(stored_events, apply_upcasting=apply_upcasting)
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
 
-    async def load_all(self, after_global_position: int = 0, limit: int = 1000) -> list[StoredEvent]:
+    async def load_all(
+        self,
+        after_global_position: int = 0,
+        limit: int = 1000,
+        *,
+        apply_upcasting: bool = True,
+    ) -> list[StoredEvent]:
         if after_global_position < 0:
             raise DomainError("after_global_position must be >= 0")
         if limit <= 0:
@@ -337,9 +352,26 @@ class EventStore:
                 after_global_position,
                 limit,
             )
-            return [_to_stored_event(row) for row in rows]
+            stored_events = [_to_stored_event(row) for row in rows]
+            return self._upcast_events_if_needed(stored_events, apply_upcasting=apply_upcasting)
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def load_stream_raw(
+        self,
+        stream_id: str,
+        from_position: int = 1,
+        limit: int | None = None,
+    ) -> list[StoredEvent]:
+        return await self.load_stream(
+            stream_id=stream_id,
+            from_position=from_position,
+            limit=limit,
+            apply_upcasting=False,
+        )
+
+    async def load_all_raw(self, after_global_position: int = 0, limit: int = 1000) -> list[StoredEvent]:
+        return await self.load_all(after_global_position=after_global_position, limit=limit, apply_upcasting=False)
 
     async def stream_version(self, stream_id: str) -> int:
         normalized_stream_id = stream_id.strip()
@@ -439,11 +471,145 @@ class EventStore:
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
 
+    async def ensure_projection_checkpoint(self, projection_name: str) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, 0)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET projection_name = EXCLUDED.projection_name
+                RETURNING last_seen_global_position
+                """,
+                normalized_name,
+            )
+            if row is None:
+                raise DomainError("failed to ensure projection checkpoint")
+            return int(row["last_seen_global_position"])
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def get_projection_checkpoint(self, projection_name: str) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            value = await conn.fetchval(
+                """
+                SELECT last_seen_global_position
+                FROM projection_checkpoints
+                WHERE projection_name = $1
+                """,
+                normalized_name,
+            )
+            if value is None:
+                return 0
+            return int(value)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def advance_projection_checkpoint(self, projection_name: str, last_seen_global_position: int) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+        if last_seen_global_position < 0:
+            raise DomainError("last_seen_global_position must be >= 0")
+
+        conn = await self._acquire()
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, $2)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET last_seen_global_position = GREATEST(
+                    projection_checkpoints.last_seen_global_position,
+                    EXCLUDED.last_seen_global_position
+                )
+                RETURNING last_seen_global_position
+                """,
+                normalized_name,
+                last_seen_global_position,
+            )
+            if row is None:
+                raise DomainError("failed to advance projection checkpoint")
+            return int(row["last_seen_global_position"])
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def reset_projection_checkpoint(self, projection_name: str) -> None:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            await conn.execute(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, 0)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET last_seen_global_position = 0
+                """,
+                normalized_name,
+            )
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def max_global_position(self) -> int:
+        conn = await self._acquire()
+        try:
+            value = await conn.fetchval("SELECT COALESCE(MAX(global_position), 0) FROM events")
+            return int(value or 0)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def execute(self, query: str, *args: Any) -> str:
+        conn = await self._acquire()
+        try:
+            return await conn.execute(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetchrow(self, query: str, *args: Any) -> asyncpg.Record | None:
+        conn = await self._acquire()
+        try:
+            return await conn.fetchrow(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetchval(self, query: str, *args: Any) -> Any:
+        conn = await self._acquire()
+        try:
+            return await conn.fetchval(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetch(self, query: str, *args: Any) -> list[asyncpg.Record]:
+        conn = await self._acquire()
+        try:
+            rows = await conn.fetch(query, *args)
+            return list(rows)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
     async def _acquire(self) -> Any:
         if self._pool is None:
             await self.connect()
         assert self._pool is not None
         return await self._pool.acquire()
+
+    def _upcast_events_if_needed(self, events: list[StoredEvent], *, apply_upcasting: bool) -> list[StoredEvent]:
+        if not apply_upcasting or not self._enable_upcasting or self._upcaster_registry is None:
+            return events
+        return [self._upcaster_registry.apply_to_current(event) for event in events]
 
 
 
