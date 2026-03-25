@@ -8,6 +8,7 @@ This repository currently delivers an interim, production-aligned backend baseli
 - Feature 2: Minimum domain slice (`LoanApplication`, `AgentSession`) with command handlers
 - Feature 3: Real DB-backed concurrency proof and submission-readiness artifacts
 - Feature 4: Compliance and audit governance write-side (`ComplianceRecord`, `AuditLedger`) with replay and traceability verification
+- Feature 5: CQRS read models (`ApplicationSummary`, `AgentPerformance`, `ComplianceAudit`) and checkpointed projection daemon with rebuild and lag verification
 
 ## Governance
 
@@ -21,6 +22,8 @@ implementation proceeds.
 - Write model: event-sourced append/replay flow
 - Concurrency: optimistic version checks with one-writer commit guarantees
 - Atomicity: cross-stream append path for dual-stream domain operations
+- Read side: projection tables fed from persisted events in global order
+- Projection ops: checkpoint-safe daemon processing, lag visibility, and rebuild from history
 
 ## Prerequisites
 
@@ -105,7 +108,8 @@ For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL
 ## Scope boundaries (interim)
 
 Implemented now: EventStore core, minimum domain slice, readiness/concurrency proof artifacts,
-and compliance/audit write-side governance with replay + traceability tests.
+compliance/audit write-side governance with replay + traceability tests, and CQRS
+projection read models with checkpointed daemon/rebuild behavior.
 
-Explicitly deferred: projection expansion, MCP, Streamlit,
+Explicitly deferred: additional projection expansion, MCP, Streamlit,
 LangGraph, upcasting, integrity subsystem/dashboard.

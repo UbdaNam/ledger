@@ -291,6 +291,37 @@ Feature 4 remains write-side governance work only. Deferred components remain
 out of scope: projections/read models, MCP, Streamlit, LangGraph orchestration,
 upcasting implementation, and integrity subsystem.
 
+## 12. CQRS Read Models & Projection Daemon (Implemented in Feature 5)
+
+### Read-side projections
+
+- `ApplicationSummaryProjection`: current application read state derived from
+  persisted loan/compliance events.
+- `AgentPerformanceProjection`: session-level context/completion metrics derived
+  from persisted session events.
+- `ComplianceAuditProjection`: compliance/audit-facing read rows derived from
+  persisted compliance and audit events.
+
+### Daemon and checkpoints
+
+- Projection daemon processes persisted events in ascending `global_position`.
+- Progress is stored in `projection_checkpoints` per projection.
+- Resume behavior is checkpoint-based and restart-safe.
+- Rebuild flow resets read tables/checkpoints and replays history deterministically.
+
+### CQRS correctness boundary
+
+- Event store remains source of truth.
+- Projections are non-authoritative and may lag.
+- Lag is explicit read-side operational metadata.
+- Write-side command correctness is independent of projection freshness.
+
+### Scope Discipline Confirmation
+
+Feature 5 remains read-side projection and operational-readiness work only.
+Deferred components remain out of scope: MCP, Streamlit, LangGraph,
+upcasting framework implementation, and integrity subsystem.
+
 ## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
 
 ### Event Metadata Traceability

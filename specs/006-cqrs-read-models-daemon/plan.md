@@ -205,3 +205,21 @@ tests/
 ## Complexity Tracking
 
 No constitution violations requiring exception handling.
+
+## Implementation Scope Verification (2026-03-25)
+
+- Implemented: read-side projection tables, projection modules, checkpointed daemon,
+	lag snapshots, rebuild flow, and unit/integration tests with real PostgreSQL persistence.
+- Verified no deferred-scope functionality was introduced:
+	- MCP
+	- Streamlit/dashboard UI
+	- LangGraph orchestration
+	- upcasting framework
+	- integrity subsystem
+
+## Final Constitution Re-check (2026-03-25)
+
+- [x] Event-sourced truth preserved (projections derive only from persisted events)
+- [x] Real execution evidence captured (unit + PostgreSQL integration tests)
+- [x] CQRS boundaries preserved (write-side correctness independent of projection lag)
+- [x] Scope discipline maintained (no MCP/Streamlit/LangGraph/upcasting/integrity implementation)

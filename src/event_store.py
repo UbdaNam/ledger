@@ -439,6 +439,135 @@ class EventStore:
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
 
+    async def ensure_projection_checkpoint(self, projection_name: str) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, 0)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET projection_name = EXCLUDED.projection_name
+                RETURNING last_seen_global_position
+                """,
+                normalized_name,
+            )
+            if row is None:
+                raise DomainError("failed to ensure projection checkpoint")
+            return int(row["last_seen_global_position"])
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def get_projection_checkpoint(self, projection_name: str) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            value = await conn.fetchval(
+                """
+                SELECT last_seen_global_position
+                FROM projection_checkpoints
+                WHERE projection_name = $1
+                """,
+                normalized_name,
+            )
+            if value is None:
+                return 0
+            return int(value)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def advance_projection_checkpoint(self, projection_name: str, last_seen_global_position: int) -> int:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+        if last_seen_global_position < 0:
+            raise DomainError("last_seen_global_position must be >= 0")
+
+        conn = await self._acquire()
+        try:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, $2)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET last_seen_global_position = GREATEST(
+                    projection_checkpoints.last_seen_global_position,
+                    EXCLUDED.last_seen_global_position
+                )
+                RETURNING last_seen_global_position
+                """,
+                normalized_name,
+                last_seen_global_position,
+            )
+            if row is None:
+                raise DomainError("failed to advance projection checkpoint")
+            return int(row["last_seen_global_position"])
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def reset_projection_checkpoint(self, projection_name: str) -> None:
+        normalized_name = projection_name.strip()
+        if not normalized_name:
+            raise DomainError("projection_name must not be empty")
+
+        conn = await self._acquire()
+        try:
+            await conn.execute(
+                """
+                INSERT INTO projection_checkpoints (projection_name, last_seen_global_position)
+                VALUES ($1, 0)
+                ON CONFLICT (projection_name)
+                DO UPDATE SET last_seen_global_position = 0
+                """,
+                normalized_name,
+            )
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def max_global_position(self) -> int:
+        conn = await self._acquire()
+        try:
+            value = await conn.fetchval("SELECT COALESCE(MAX(global_position), 0) FROM events")
+            return int(value or 0)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def execute(self, query: str, *args: Any) -> str:
+        conn = await self._acquire()
+        try:
+            return await conn.execute(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetchrow(self, query: str, *args: Any) -> asyncpg.Record | None:
+        conn = await self._acquire()
+        try:
+            return await conn.fetchrow(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetchval(self, query: str, *args: Any) -> Any:
+        conn = await self._acquire()
+        try:
+            return await conn.fetchval(query, *args)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def fetch(self, query: str, *args: Any) -> list[asyncpg.Record]:
+        conn = await self._acquire()
+        try:
+            rows = await conn.fetch(query, *args)
+            return list(rows)
+        finally:
+            await self._pool.release(conn)  # type: ignore[union-attr]
+
     async def _acquire(self) -> Any:
         if self._pool is None:
             await self.connect()
