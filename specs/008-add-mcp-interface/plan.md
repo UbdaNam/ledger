@@ -31,7 +31,7 @@ This plan preserves event truth, CQRS boundaries, and traceability metadata whil
 - Event sourcing core exists in `src/event_store.py` with append-only immutability, atomic multi-stream appends, trace metadata normalization, and projection checkpoint helpers.
 - Command-side business logic exists in `src/commands/handlers.py` and aggregates (`LoanApplication`, `AgentSession`, `ComplianceRecord`, `AuditLedger`), enforcing invariants on replay-derived state.
 - Projection read models exist in `src/projections/*` and are processed by `ProjectionDaemon`, enabling projection-first query surfaces.
-- Traceability is already persisted via `correlation_id` and `causation_id` in event metadata and projection last-* fields.
+- Traceability is already persisted via `correlation_id` and `causation_id` in event metadata and projection last-\* fields.
 - Existing command handlers cover submission, credit analysis completion, compliance workflows, and audit workflows. Session context load exists as a domain event type but lacks a dedicated handler, which must be added as narrowly scoped support for MCP `start_agent_session`.
 
 ## MCP Interface Design
