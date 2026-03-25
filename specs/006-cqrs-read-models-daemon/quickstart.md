@@ -79,11 +79,11 @@ Before completion, verify no deferred work was added:
 Executed verification commands:
 
 - `uv run pytest tests/unit/test_application_summary_projection.py tests/unit/test_agent_performance_projection.py tests/unit/test_compliance_audit_projection.py tests/unit/test_projection_daemon.py tests/unit/test_projection_lag_calculation.py -q`
-	- result: `11 passed`
+  - result: `11 passed`
 - `uv run pytest tests/integration/test_application_summary_projection_integration.py tests/integration/test_agent_performance_projection_integration.py -q`
-	- result: `2 passed`
+  - result: `2 passed`
 - `uv run pytest tests/integration/test_projection_schema_assumptions.py tests/integration/test_projection_checkpoint_schema_assumptions.py tests/integration/test_compliance_audit_projection_integration.py tests/integration/test_projection_daemon_checkpoint_progression.py tests/integration/test_projection_daemon_restart_resume.py tests/integration/test_projection_daemon_rebuild_equivalence.py tests/integration/test_projection_daemon_full_flow.py tests/integration/test_projection_rebuild_from_history.py tests/integration/test_projection_rebuild_consistency.py tests/integration/test_write_side_independent_of_projection_lag.py -q`
-	- result: `10 passed`
+  - result: `10 passed`
 
 Coverage confirmed by real persistence-backed assertions:
 

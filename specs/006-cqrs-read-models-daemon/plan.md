@@ -209,13 +209,13 @@ No constitution violations requiring exception handling.
 ## Implementation Scope Verification (2026-03-25)
 
 - Implemented: read-side projection tables, projection modules, checkpointed daemon,
-	lag snapshots, rebuild flow, and unit/integration tests with real PostgreSQL persistence.
+  lag snapshots, rebuild flow, and unit/integration tests with real PostgreSQL persistence.
 - Verified no deferred-scope functionality was introduced:
-	- MCP
-	- Streamlit/dashboard UI
-	- LangGraph orchestration
-	- upcasting framework
-	- integrity subsystem
+  - MCP
+  - Streamlit/dashboard UI
+  - LangGraph orchestration
+  - upcasting framework
+  - integrity subsystem
 
 ## Final Constitution Re-check (2026-03-25)
 
