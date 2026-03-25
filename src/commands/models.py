@@ -86,6 +86,47 @@ class ExtendAuditLinkChainCommand:
 
 
 @dataclass(frozen=True)
+class StartAgentSessionCommand:
+    session_id: str
+    context_source: str
+    model_version: str | None = None
+    command_id: str = field(default_factory=lambda: str(uuid4()))
+    correlation_id: str | None = None
+    causation_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RecordFraudScreeningCommand:
+    application_id: str
+    outcome: str
+    details: dict[str, object] | None = None
+    command_id: str = field(default_factory=lambda: str(uuid4()))
+    correlation_id: str | None = None
+    causation_id: str | None = None
+
+
+@dataclass(frozen=True)
+class GenerateDecisionCommand:
+    application_id: str
+    reason: str
+    command_id: str = field(default_factory=lambda: str(uuid4()))
+    correlation_id: str | None = None
+    causation_id: str | None = None
+
+
+@dataclass(frozen=True)
+class RecordHumanReviewCommand:
+    application_id: str
+    reviewer_id: str
+    review_outcome: str
+    notes: str | None = None
+    audit_ledger_id: str | None = None
+    command_id: str = field(default_factory=lambda: str(uuid4()))
+    correlation_id: str | None = None
+    causation_id: str | None = None
+
+
+@dataclass(frozen=True)
 class CommandResult:
     command_name: str
     stream_ids: tuple[str, ...]

@@ -224,3 +224,23 @@ tests/
 ## Complexity Tracking
 
 No constitution violations requiring exception handling.
+
+## Final Validation Evidence
+
+Focused MCP unit validation command:
+
+- `uv run pytest tests/unit/test_mcp_server.py tests/unit/test_mcp_tools_schema.py tests/unit/test_mcp_tools_preconditions.py tests/unit/test_mcp_tools_errors.py tests/unit/test_mcp_resources_routing.py tests/unit/test_mcp_resources_schema.py tests/unit/test_mcp_tools_precondition_docs.py tests/unit/test_mcp_error_contract.py -q`
+- Result: `13 passed`
+
+Focused MCP integration + lifecycle validation command:
+
+- `uv run pytest tests/integration/test_mcp_server_registration_integration.py tests/integration/test_mcp_tools_execution_integration.py tests/integration/test_mcp_tools_error_integration.py tests/integration/test_mcp_resources_projection_integration.py tests/integration/test_mcp_resources_stream_exceptions_integration.py tests/integration/test_mcp_resources_lag_behavior_integration.py tests/integration/test_mcp_failure_reasoning_integration.py tests/integration/test_mcp_error_retryability_integration.py tests/test_mcp_lifecycle.py -q`
+- Result: `10 passed`
+
+Final constitution re-check:
+
+- [x] Event store remains authoritative truth for all MCP tool writes.
+- [x] MCP resource policy is projection-first with explicit stream exceptions only.
+- [x] Structured typed error envelopes are present for validation/domain/not-found/infrastructure classes.
+- [x] Full lifecycle can be executed through MCP-only operations.
+- [x] Deferred scope remains deferred (no Streamlit/LangGraph/bonus packaging implementation).

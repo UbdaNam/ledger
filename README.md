@@ -10,6 +10,7 @@ This repository currently delivers an interim, production-aligned backend baseli
 - Feature 4: Compliance and audit governance write-side (`ComplianceRecord`, `AuditLedger`) with replay and traceability verification
 - Feature 5: CQRS read models (`ApplicationSummary`, `AgentPerformance`, `ComplianceAudit`) and checkpointed projection daemon with rebuild and lag verification
 - Feature 6: Load-time upcasting, SHA-256 integrity verification, and Gas Town crash recovery from persisted session history
+- Feature 8: MCP server interface with command-side tools, query-side resources, typed structured errors, and MCP-only lifecycle validation
 
 ## Governance
 
@@ -82,6 +83,31 @@ Tests also call schema application through `EventStore.apply_schema("src/schema.
   - `uv run pytest tests/test_concurrency.py -q`
 - Feature 2 integration re-validation:
   - `uv run pytest tests/integration/test_command_handlers_integration.py -q`
+- Feature 8 MCP-focused validation:
+  - `uv run pytest tests/unit/test_mcp_server.py tests/unit/test_mcp_tools_schema.py tests/unit/test_mcp_tools_preconditions.py tests/unit/test_mcp_tools_errors.py tests/unit/test_mcp_resources_routing.py tests/unit/test_mcp_resources_schema.py tests/unit/test_mcp_tools_precondition_docs.py tests/unit/test_mcp_error_contract.py -q`
+  - `uv run pytest tests/integration/test_mcp_server_registration_integration.py tests/integration/test_mcp_tools_execution_integration.py tests/integration/test_mcp_tools_error_integration.py tests/integration/test_mcp_resources_projection_integration.py tests/integration/test_mcp_resources_stream_exceptions_integration.py tests/integration/test_mcp_resources_lag_behavior_integration.py tests/integration/test_mcp_failure_reasoning_integration.py tests/integration/test_mcp_error_retryability_integration.py tests/test_mcp_lifecycle.py -q`
+
+## MCP interface summary
+
+Command-side tools:
+
+- `submit_application`
+- `record_credit_analysis`
+- `record_fraud_screening`
+- `record_compliance_check`
+- `generate_decision`
+- `record_human_review`
+- `start_agent_session`
+- `run_integrity_check`
+
+Query-side resources:
+
+- `ledger://applications/{id}`
+- `ledger://applications/{id}/compliance`
+- `ledger://applications/{id}/audit-trail`
+- `ledger://agents/{id}/performance`
+- `ledger://agents/{id}/sessions/{session_id}`
+- `ledger://ledger/health`
 
 ## Expected concurrency-proof behavior
 
@@ -112,7 +138,7 @@ For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL
 Implemented now: EventStore core, minimum domain slice, readiness/concurrency proof artifacts,
 compliance/audit write-side governance with replay + traceability tests, and CQRS
 projection read models with checkpointed daemon/rebuild behavior, plus load-time
-upcasting compatibility, integrity chain verification, and Gas Town recovery.
+upcasting compatibility, integrity chain verification, Gas Town recovery, and MCP
+tool/resource interface coverage with typed errors and lifecycle validation.
 
-Explicitly deferred: additional projection expansion, MCP, Streamlit,
-LangGraph, and broader dashboard/packaging work.
+Explicitly deferred: Streamlit, LangGraph, and broader dashboard/packaging work.

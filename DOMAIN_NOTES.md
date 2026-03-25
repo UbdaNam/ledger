@@ -221,6 +221,8 @@ Without these protections:
 - `AuditLedger` aggregate with causal trace-link invariants and replayable link chain state
 - compliance/audit command models and handlers through real EventStore append paths
 - compliance/audit replay + traceability integration verification
+- CQRS projections/read models with checkpointed projection daemon
+- MCP server with command-side tool adapters and query-side resources
 - command handlers
 - real integration tests
 - concurrency proof test
@@ -228,10 +230,9 @@ Without these protections:
 
 ### Not Yet Implemented (Deferred)
 
-- projections / read models
-- MCP server
 - Streamlit dashboard
 - LangGraph orchestration
+- bonus packaging workflows
 
 ## 8. Key Architectural Principles
 
@@ -385,4 +386,4 @@ upcasting implementation, integrity subsystem).
 
 ### Scope discipline confirmation
 
-Feature 6 implemented core upcasting/integrity/recovery capabilities only. Deferred components remain out of scope: MCP interfaces, Streamlit/dashboard UI, LangGraph orchestration wiring, and bonus packaging workflows.
+Feature 6 implemented core upcasting/integrity/recovery capabilities only. Subsequent work added MCP interface coverage. Deferred components remain out of scope: Streamlit/dashboard UI, LangGraph orchestration wiring, and bonus packaging workflows.
