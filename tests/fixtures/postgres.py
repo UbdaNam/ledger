@@ -37,3 +37,11 @@ def unique_stream_id(prefix: str = "loan:concurrency") -> str:
     if not normalized_prefix:
         raise RuntimeError("stream prefix must not be empty")
     return f"{normalized_prefix}-{uuid4()}"
+
+
+def unique_compliance_stream_id() -> str:
+    return unique_stream_id("compliance:app")
+
+
+def unique_audit_stream_id() -> str:
+    return unique_stream_id("audit:ledger")

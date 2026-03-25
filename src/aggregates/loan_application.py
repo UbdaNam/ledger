@@ -37,6 +37,14 @@ class LoanApplication:
             return self._apply_credit_analysis_completed(event)
         return self
 
+    @property
+    def lifecycle_phase(self) -> str:
+        if self.credit_analysis_completed:
+            return "credit_analysis_completed"
+        if self.submitted:
+            return "submitted"
+        return "initialized"
+
     def decide_submit(self, *, applicant_id: str, requested_amount: float) -> BaseEvent:
         if self.submitted:
             raise DomainError("loan application is already submitted")

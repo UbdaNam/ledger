@@ -62,7 +62,7 @@ async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_
             events=[
                 build_base_event(
                     event_type=AGENT_SESSION_CONTEXT_LOADED,
-                    payload={"session_id": session_id, "context_source": "test"},
+                    payload={"session_id": session_id, "context_source": "test", "model_version": "credit-v1"},
                 )
             ],
             expected_version=0,
@@ -75,6 +75,7 @@ async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_
                 session_id=session_id,
                 decision="approved",
                 score_band="A",
+                model_version="credit-v1",
             ),
             event_store,
         )
@@ -94,6 +95,11 @@ async def test_handle_credit_analysis_completed_persists_dual_stream_events_and_
         assert replayed_loan.last_credit_result == "approved"
         assert replayed_session.context_loaded is True
         assert replayed_session.credit_analysis_completed is True
+        assert replayed_session.context_model_version == "credit-v1"
+        assert loan_events[-1].metadata.get("correlation_id")
+        assert loan_events[-1].metadata.get("causation_id")
+        assert session_events[-1].metadata.get("correlation_id")
+        assert session_events[-1].metadata.get("causation_id")
     finally:
         await event_store.close()
 
@@ -120,7 +126,7 @@ async def test_credit_analysis_completed_is_atomic_when_session_stream_is_archiv
             events=[
                 build_base_event(
                     event_type=AGENT_SESSION_CONTEXT_LOADED,
-                    payload={"session_id": session_id, "context_source": "test"},
+                    payload={"session_id": session_id, "context_source": "test", "model_version": "credit-v1"},
                 )
             ],
             expected_version=0,
@@ -138,6 +144,7 @@ async def test_credit_analysis_completed_is_atomic_when_session_stream_is_archiv
                     session_id=session_id,
                     decision="approved",
                     score_band="A",
+                    model_version="credit-v1",
                 ),
                 event_store,
             )

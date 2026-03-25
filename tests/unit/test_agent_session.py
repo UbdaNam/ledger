@@ -19,6 +19,8 @@ def test_replay_empty_stream_returns_initial_state() -> None:
     assert state.session_id == "session-100"
     assert state.context_loaded is False
     assert state.credit_analysis_completed is False
+    assert state.context_model_version is None
+    assert state.lifecycle_phase == "initialized"
 
 
 def test_replay_context_then_completion_is_deterministic() -> None:
@@ -28,7 +30,7 @@ def test_replay_context_then_completion_is_deterministic() -> None:
             stream_id=stream_id,
             stream_position=1,
             event_type=AGENT_SESSION_CONTEXT_LOADED,
-            payload={"session_id": "session-101", "context_source": "initial-load"},
+            payload={"session_id": "session-101", "context_source": "initial-load", "model_version": "credit-v1"},
         ),
         build_stored_event(
             stream_id=stream_id,
@@ -44,6 +46,8 @@ def test_replay_context_then_completion_is_deterministic() -> None:
     assert state_a == state_b
     assert state_a.context_loaded is True
     assert state_a.credit_analysis_completed is True
+    assert state_a.context_model_version == "credit-v1"
+    assert state_a.lifecycle_phase == "credit_analysis_completed"
 
 
 def test_context_first_rule_rejects_completion_without_context() -> None:
@@ -58,3 +62,14 @@ def test_duplicate_completion_is_rejected() -> None:
 
     with pytest.raises(DomainError, match="already recorded"):
         state.ensure_context_first_completion_allowed()
+
+
+def test_lifecycle_phase_for_context_loaded_not_completed() -> None:
+    state = AgentSession(
+        session_id="session-104",
+        context_loaded=True,
+        credit_analysis_completed=False,
+        context_model_version="credit-v2",
+    )
+
+    assert state.lifecycle_phase == "context_loaded"
