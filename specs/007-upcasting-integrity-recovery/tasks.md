@@ -15,12 +15,12 @@
 
 **Purpose**: Confirm versioning/replay baseline and lock event scope before implementation.
 
-- [ ] T001 Review event versioning assumptions in src/models/events.py and record findings in specs/007-upcasting-integrity-recovery/research.md.
-- [ ] T002 Review EventStore load paths in src/event_store.py and record where upcasting hooks will be applied in specs/007-upcasting-integrity-recovery/plan.md.
-- [ ] T003 Review AgentSession replay/history shape in src/aggregates/agent_session.py and src/models/domain_event_types.py for recovery suitability; capture gap notes in specs/007-upcasting-integrity-recovery/research.md.
-- [ ] T004 [P] Identify event types requiring versioned upcasting now and document target version transitions in specs/007-upcasting-integrity-recovery/data-model.md.
-- [ ] T005 [P] Refine upcasting/integrity/recovery contract details in specs/007-upcasting-integrity-recovery/contracts/upcasting-integrity-recovery-contract.md.
-- [ ] T006 Record Phase 1 acceptance evidence (versioning baseline, AgentSession recovery suitability, upcasting scope list) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T001 Review event versioning assumptions in src/models/events.py and record findings in specs/007-upcasting-integrity-recovery/research.md.
+- [x] T002 Review EventStore load paths in src/event_store.py and record where upcasting hooks will be applied in specs/007-upcasting-integrity-recovery/plan.md.
+- [x] T003 Review AgentSession replay/history shape in src/aggregates/agent_session.py and src/models/domain_event_types.py for recovery suitability; capture gap notes in specs/007-upcasting-integrity-recovery/research.md.
+- [x] T004 [P] Identify event types requiring versioned upcasting now and document target version transitions in specs/007-upcasting-integrity-recovery/data-model.md.
+- [x] T005 [P] Refine upcasting/integrity/recovery contract details in specs/007-upcasting-integrity-recovery/contracts/upcasting-integrity-recovery-contract.md.
+- [x] T006 Record Phase 1 acceptance evidence (versioning baseline, AgentSession recovery suitability, upcasting scope list) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 ---
 
@@ -28,14 +28,14 @@
 
 **Purpose**: Implement registry mechanics and automatic load-path application without mutating persisted rows.
 
-- [ ] T007 [P] [US1] Add unit test skeleton for registry registration and chained apply behavior in tests/test_upcasting.py.
-- [ ] T008 [US1] Implement UpcasterRegistry core interfaces and transition map in src/upcasting/registry.py.
-- [ ] T009 [US1] Implement explicit register/register_many APIs and deterministic apply logic in src/upcasting/registry.py.
-- [ ] T010 [US1] Add registry bootstrap/export wiring in src/upcasting/__init__.py.
-- [ ] T011 [US1] Integrate registry application into EventStore load paths in src/event_store.py (load_stream/load_all) with no persistence rewrite.
-- [ ] T012 [US1] Add explicit raw-load helper path in src/event_store.py for immutability/integration verification comparisons.
-- [ ] T013 [P] [US1] Add unit tests for automatic load-path registry application and missing-transition error behavior in tests/test_upcasting.py.
-- [ ] T014 [US1] Record Phase 2 acceptance evidence (auto-load upcasting and non-mutation guarantees) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T007 [P] [US1] Add unit test skeleton for registry registration and chained apply behavior in tests/test_upcasting.py.
+- [x] T008 [US1] Implement UpcasterRegistry core interfaces and transition map in src/upcasting/registry.py.
+- [x] T009 [US1] Implement explicit register/register_many APIs and deterministic apply logic in src/upcasting/registry.py.
+- [x] T010 [US1] Add registry bootstrap/export wiring in src/upcasting/**init**.py.
+- [x] T011 [US1] Integrate registry application into EventStore load paths in src/event_store.py (load_stream/load_all) with no persistence rewrite.
+- [x] T012 [US1] Add explicit raw-load helper path in src/event_store.py for immutability/integration verification comparisons.
+- [x] T013 [P] [US1] Add unit tests for automatic load-path registry application and missing-transition error behavior in tests/test_upcasting.py.
+- [x] T014 [US1] Record Phase 2 acceptance evidence (auto-load upcasting and non-mutation guarantees) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Registry foundation is in place and load paths apply upcasting automatically.
 
@@ -45,15 +45,15 @@
 
 **Purpose**: Implement required upcasters and conservative inference policy for current versioned event types.
 
-- [ ] T015 [P] [US1] Add failing unit tests for required version transitions in tests/test_upcasting.py.
-- [ ] T016 [US1] Implement concrete upcaster functions and transition table in src/upcasting/upcasters.py.
-- [ ] T017 [US1] Implement upcasters for agent.session_context_loaded v1->v2 and agent.credit_analysis_completed v1->v2 in src/upcasting/upcasters.py.
-- [ ] T018 [US1] Implement upcaster for loan.credit_analysis_completed v1->v2 in src/upcasting/upcasters.py.
-- [ ] T019 [US1] Encode conservative inference rules (deterministic-only inference, null fallback, inference_notes) in src/upcasting/upcasters.py.
-- [ ] T020 [P] [US1] Add field-level inference/null behavior tests in tests/test_upcasting.py.
-- [ ] T021 [P] [US1] Add deterministic repeatability tests for transition outputs in tests/test_upcasting.py.
-- [ ] T022 [US1] Document final inference rules and null policy in specs/007-upcasting-integrity-recovery/contracts/upcasting-integrity-recovery-contract.md.
-- [ ] T023 [US1] Record Phase 3 acceptance evidence (supported transitions + conservative inference behavior) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T015 [P] [US1] Add failing unit tests for required version transitions in tests/test_upcasting.py.
+- [x] T016 [US1] Implement concrete upcaster functions and transition table in src/upcasting/upcasters.py.
+- [x] T017 [US1] Implement upcasters for agent.session_context_loaded v1->v2 and agent.credit_analysis_completed v1->v2 in src/upcasting/upcasters.py.
+- [x] T018 [US1] Implement upcaster for loan.credit_analysis_completed v1->v2 in src/upcasting/upcasters.py.
+- [x] T019 [US1] Encode conservative inference rules (deterministic-only inference, null fallback, inference_notes) in src/upcasting/upcasters.py.
+- [x] T020 [P] [US1] Add field-level inference/null behavior tests in tests/test_upcasting.py.
+- [x] T021 [P] [US1] Add deterministic repeatability tests for transition outputs in tests/test_upcasting.py.
+- [x] T022 [US1] Document final inference rules and null policy in specs/007-upcasting-integrity-recovery/contracts/upcasting-integrity-recovery-contract.md.
+- [x] T023 [US1] Record Phase 3 acceptance evidence (supported transitions + conservative inference behavior) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Required concrete upcasters and inference rules are defined and test-covered.
 
@@ -63,12 +63,12 @@
 
 **Purpose**: Prove raw persisted events stay immutable while load-time upcasting returns newer shapes.
 
-- [ ] T024 [P] [US1] Add integration fixture helpers for inserting legacy-version events and querying raw persisted payloads in tests/fixtures/upcasting.py.
-- [ ] T025 [US1] Implement tests/test_upcasting.py with unit + persistence-backed immutability verification scenarios.
-- [ ] T026 [US1] Add real DB integration test for v1 persisted event -> upcasted load shape in tests/integration/test_upcasting_integration.py.
-- [ ] T027 [US1] Add explicit assertion that raw DB payload and stored event_version remain unchanged in tests/integration/test_upcasting_integration.py.
-- [ ] T028 [US1] Add explicit assertion that upcasting outputs are derived from persisted rows only (no fabricated in-memory substitute paths) in tests/integration/test_upcasting_integration.py.
-- [ ] T029 [US1] Record Phase 4 acceptance evidence (raw immutability + upcasted load shape) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T024 [P] [US1] Add integration fixture helpers for inserting legacy-version events and querying raw persisted payloads in tests/fixtures/upcasting.py.
+- [x] T025 [US1] Implement tests/test_upcasting.py with unit + persistence-backed immutability verification scenarios.
+- [x] T026 [US1] Add real DB integration test for v1 persisted event -> upcasted load shape in tests/integration/test_upcasting_integration.py.
+- [x] T027 [US1] Add explicit assertion that raw DB payload and stored event_version remain unchanged in tests/integration/test_upcasting_integration.py.
+- [x] T028 [US1] Add explicit assertion that upcasting outputs are derived from persisted rows only (no fabricated in-memory substitute paths) in tests/integration/test_upcasting_integration.py.
+- [x] T029 [US1] Record Phase 4 acceptance evidence (raw immutability + upcasted load shape) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Historical compatibility is proven without rewriting immutable storage.
 
@@ -78,15 +78,15 @@
 
 **Purpose**: Implement and validate tamper-evident SHA-256 audit chain over persisted history.
 
-- [ ] T030 [P] [US2] Add unit test skeleton for chain-link construction/verification in tests/unit/test_integrity_chain.py.
-- [ ] T031 [US2] Implement canonical hash input builder and chain-link construction in src/integrity/audit_chain.py.
-- [ ] T032 [US2] Implement verify flow with explicit first-failure detection output in src/integrity/audit_chain.py.
-- [ ] T033 [US2] Implement tamper mismatch detection semantics and verification result models in src/integrity/audit_chain.py.
-- [ ] T034 [P] [US2] Add unit tests for normal pass verification and deterministic hash stability in tests/unit/test_integrity_chain.py.
-- [ ] T035 [P] [US2] Add unit tests for mismatch detection and first failing global position reporting in tests/unit/test_integrity_chain.py.
-- [ ] T036 [US2] Add persistence-backed integration test for baseline integrity pass in tests/integration/test_integrity_chain_integration.py.
-- [ ] T037 [US2] Add persistence-backed integration tamper test (controlled row mutation in test DB) in tests/integration/test_integrity_chain_integration.py.
-- [ ] T038 [US2] Record Phase 5 acceptance evidence (pass/fail verification and tamper detection) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T030 [P] [US2] Add unit test skeleton for chain-link construction/verification in tests/unit/test_integrity_chain.py.
+- [x] T031 [US2] Implement canonical hash input builder and chain-link construction in src/integrity/audit_chain.py.
+- [x] T032 [US2] Implement verify flow with explicit first-failure detection output in src/integrity/audit_chain.py.
+- [x] T033 [US2] Implement tamper mismatch detection semantics and verification result models in src/integrity/audit_chain.py.
+- [x] T034 [P] [US2] Add unit tests for normal pass verification and deterministic hash stability in tests/unit/test_integrity_chain.py.
+- [x] T035 [P] [US2] Add unit tests for mismatch detection and first failing global position reporting in tests/unit/test_integrity_chain.py.
+- [x] T036 [US2] Add persistence-backed integration test for baseline integrity pass in tests/integration/test_integrity_chain_integration.py.
+- [x] T037 [US2] Add persistence-backed integration tamper test (controlled row mutation in test DB) in tests/integration/test_integrity_chain_integration.py.
+- [x] T038 [US2] Record Phase 5 acceptance evidence (pass/fail verification and tamper detection) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Integrity chain behavior is explicit, deterministic, and tamper-detecting.
 
@@ -96,17 +96,17 @@
 
 **Purpose**: Implement reconstruction API and core safety classification behavior.
 
-- [ ] T039 [P] [US3] Add unit test skeleton for reconstruction result structure and status classification in tests/test_gas_town.py.
-- [ ] T040 [US3] Implement recovery models and reconstruct_agent_context() contract in src/integrity/gas_town.py.
-- [ ] T041 [US3] Implement persisted AgentSession load + replay analysis in src/integrity/gas_town.py.
-- [ ] T042 [US3] Implement summarized historical-context generation for older events in src/integrity/gas_town.py.
-- [ ] T043 [US3] Implement preservation of most recent critical events verbatim in src/integrity/gas_town.py.
-- [ ] T044 [US3] Implement pending-work derivation and session health status output in src/integrity/gas_town.py.
-- [ ] T045 [US3] Implement explicit NEEDS_RECONCILIATION classification for partial/incomplete state in src/integrity/gas_town.py.
-- [ ] T046 [US3] Implement tests/test_gas_town.py using simulated crash histories persisted via real EventStore paths.
-- [ ] T047 [US3] Add integration test for complete-session recovery classification in tests/integration/test_gas_town_integration.py.
-- [ ] T048 [US3] Add integration test for incomplete-session NEEDS_RECONCILIATION classification in tests/integration/test_gas_town_integration.py.
-- [ ] T049 [US3] Record Phase 6 acceptance evidence (context structure, summarization, verbatim critical events, reconciliation flags) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T039 [P] [US3] Add unit test skeleton for reconstruction result structure and status classification in tests/test_gas_town.py.
+- [x] T040 [US3] Implement recovery models and reconstruct_agent_context() contract in src/integrity/gas_town.py.
+- [x] T041 [US3] Implement persisted AgentSession load + replay analysis in src/integrity/gas_town.py.
+- [x] T042 [US3] Implement summarized historical-context generation for older events in src/integrity/gas_town.py.
+- [x] T043 [US3] Implement preservation of most recent critical events verbatim in src/integrity/gas_town.py.
+- [x] T044 [US3] Implement pending-work derivation and session health status output in src/integrity/gas_town.py.
+- [x] T045 [US3] Implement explicit NEEDS_RECONCILIATION classification for partial/incomplete state in src/integrity/gas_town.py.
+- [x] T046 [US3] Implement tests/test_gas_town.py using simulated crash histories persisted via real EventStore paths.
+- [x] T047 [US3] Add integration test for complete-session recovery classification in tests/integration/test_gas_town_integration.py.
+- [x] T048 [US3] Add integration test for incomplete-session NEEDS_RECONCILIATION classification in tests/integration/test_gas_town_integration.py.
+- [x] T049 [US3] Record Phase 6 acceptance evidence (context structure, summarization, verbatim critical events, reconciliation flags) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Gas Town reconstruction is implemented and classifies continuation safety correctly.
 
@@ -116,11 +116,11 @@
 
 **Purpose**: Prove reconstructed context is sufficient for safe continuation and blocks unsafe continuation paths.
 
-- [ ] T050 [P] [US3] Add integration-style verification that reconstructed context contains sufficient continuation cues for complete sessions in tests/integration/test_gas_town_integration.py.
-- [ ] T051 [P] [US3] Add integration-style verification that partial decision workflows trigger reconciliation (not safe continuation) in tests/integration/test_gas_town_integration.py.
-- [ ] T052 [US3] Add end-to-end scenario test covering upcasting + recovery interplay on legacy session history in tests/integration/test_gas_town_integration.py.
-- [ ] T053 [US3] Add explicit assertion that recovery uses persisted event store only (no projection/in-memory dependency) in tests/integration/test_gas_town_integration.py.
-- [ ] T054 [US3] Record Phase 7 acceptance evidence (safe continuation sufficiency + unsafe-state rejection) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T050 [P] [US3] Add integration-style verification that reconstructed context contains sufficient continuation cues for complete sessions in tests/integration/test_gas_town_integration.py.
+- [x] T051 [P] [US3] Add integration-style verification that partial decision workflows trigger reconciliation (not safe continuation) in tests/integration/test_gas_town_integration.py.
+- [x] T052 [US3] Add end-to-end scenario test covering upcasting + recovery interplay on legacy session history in tests/integration/test_gas_town_integration.py.
+- [x] T053 [US3] Add explicit assertion that recovery uses persisted event store only (no projection/in-memory dependency) in tests/integration/test_gas_town_integration.py.
+- [x] T054 [US3] Record Phase 7 acceptance evidence (safe continuation sufficiency + unsafe-state rejection) in specs/007-upcasting-integrity-recovery/quickstart.md.
 
 **Checkpoint**: Recovery output is operationally sufficient and safety-enforced.
 
@@ -130,13 +130,13 @@
 
 **Purpose**: Finalize docs, scope discipline, and deferred-boundary confirmation.
 
-- [ ] T055 Update architecture notes for upcasting/integrity/recovery in DOMAIN_NOTES.md.
-- [ ] T056 Create or update DESIGN.md with upcasting inference and integrity tradeoff notes only if architecture-level design detail is required.
-- [ ] T057 Update README.md only if setup/run behavior changed for this feature.
-- [ ] T058 [P] Record explicit deferred-scope section (MCP/Streamlit/LangGraph UI/bonus what-if/regulatory packaging) in specs/007-upcasting-integrity-recovery/quickstart.md.
-- [ ] T059 [P] Verify no accidental deferred-scope implementation in src/ and tests/ and record result in specs/007-upcasting-integrity-recovery/plan.md.
-- [ ] T060 [P] Run focused unit and integration test selections and record command evidence/results in specs/007-upcasting-integrity-recovery/quickstart.md.
-- [ ] T061 Re-check constitution alignment and record final pass evidence in specs/007-upcasting-integrity-recovery/plan.md.
+- [x] T055 Update architecture notes for upcasting/integrity/recovery in DOMAIN_NOTES.md.
+- [x] T056 Create or update DESIGN.md with upcasting inference and integrity tradeoff notes only if architecture-level design detail is required.
+- [x] T057 Update README.md only if setup/run behavior changed for this feature.
+- [x] T058 [P] Record explicit deferred-scope section (MCP/Streamlit/LangGraph UI/bonus what-if/regulatory packaging) in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T059 [P] Verify no accidental deferred-scope implementation in src/ and tests/ and record result in specs/007-upcasting-integrity-recovery/plan.md.
+- [x] T060 [P] Run focused unit and integration test selections and record command evidence/results in specs/007-upcasting-integrity-recovery/quickstart.md.
+- [x] T061 Re-check constitution alignment and record final pass evidence in specs/007-upcasting-integrity-recovery/plan.md.
 
 ---
 
@@ -207,4 +207,3 @@
 - LangGraph UI orchestration integration.
 - Bonus what-if analysis workflows.
 - Regulatory packaging/export workflows.
-

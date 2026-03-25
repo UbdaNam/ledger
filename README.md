@@ -9,6 +9,7 @@ This repository currently delivers an interim, production-aligned backend baseli
 - Feature 3: Real DB-backed concurrency proof and submission-readiness artifacts
 - Feature 4: Compliance and audit governance write-side (`ComplianceRecord`, `AuditLedger`) with replay and traceability verification
 - Feature 5: CQRS read models (`ApplicationSummary`, `AgentPerformance`, `ComplianceAudit`) and checkpointed projection daemon with rebuild and lag verification
+- Feature 6: Load-time upcasting, SHA-256 integrity verification, and Gas Town crash recovery from persisted session history
 
 ## Governance
 
@@ -24,6 +25,7 @@ implementation proceeds.
 - Atomicity: cross-stream append path for dual-stream domain operations
 - Read side: projection tables fed from persisted events in global order
 - Projection ops: checkpoint-safe daemon processing, lag visibility, and rebuild from history
+- Resilience layer: deterministic load-time upcasting, tamper-evident audit chain verification, and persisted-history-only recovery classification
 
 ## Prerequisites
 
@@ -109,7 +111,8 @@ For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL
 
 Implemented now: EventStore core, minimum domain slice, readiness/concurrency proof artifacts,
 compliance/audit write-side governance with replay + traceability tests, and CQRS
-projection read models with checkpointed daemon/rebuild behavior.
+projection read models with checkpointed daemon/rebuild behavior, plus load-time
+upcasting compatibility, integrity chain verification, and Gas Town recovery.
 
 Explicitly deferred: additional projection expansion, MCP, Streamlit,
-LangGraph, upcasting, integrity subsystem/dashboard.
+LangGraph, and broader dashboard/packaging work.

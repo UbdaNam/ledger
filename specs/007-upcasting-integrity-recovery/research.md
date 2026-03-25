@@ -65,3 +65,20 @@ All planning unknowns resolved:
 - Recovery source: persisted event store only
 - Partial-state behavior: explicit `NEEDS_RECONCILIATION`
 - Scope discipline: MCP/Streamlit/LangGraph/bonus packaging deferred
+
+## Baseline file-review notes
+
+### src/models/events.py
+
+- Stored event model supports versioned payloads via explicit `event_version` fields.
+- Canonical payload/metadata structure is suitable for deterministic load-time transforms.
+
+### src/event_store.py
+
+- Read paths (`load_stream`, `load_all`) are the correct single integration point for automatic upcasting.
+- Raw DB retrieval remains available for immutability verification and integrity hashing over persisted bytes.
+
+### src/aggregates/agent_session.py + src/models/domain_event_types.py
+
+- Session lifecycle progression (`initialized` -> `context_loaded` -> `credit_analysis_completed`) is explicit and replayable.
+- Missing completion after context load is detectable from persisted history alone and is sufficient to drive `NEEDS_RECONCILIATION`.

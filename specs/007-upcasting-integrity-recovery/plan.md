@@ -192,3 +192,31 @@ tests/
 ## Complexity Tracking
 
 No constitution violations requiring exception handling.
+
+## Feature Completion Evidence (Post-Implementation)
+
+### Deferred-scope implementation verification
+
+Repository scan and targeted review confirm no accidental implementation of deferred areas for this feature:
+
+- no MCP interfaces/endpoints added
+- no Streamlit/dashboard code added
+- no LangGraph UI orchestration wiring added
+- no bonus what-if/regulatory packaging workflow added
+
+Implemented scope remains restricted to:
+
+- `src/upcasting/*`
+- `src/integrity/*`
+- load-path integration in `src/event_store.py`
+- associated unit/integration tests only
+
+### Final constitution re-check
+
+- [x] Event store remains authoritative source of truth
+- [x] Upcasting remains load-time and non-mutating to persisted rows
+- [x] Integrity verification uses persisted canonical event data
+- [x] Gas Town recovery reconstructs from persisted event history only
+- [x] Partial/incomplete states are classified as `NEEDS_RECONCILIATION`
+- [x] No deferred-scope features were implemented
+- [x] Real unit and PostgreSQL-backed integration tests executed and passing

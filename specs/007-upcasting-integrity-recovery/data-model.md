@@ -130,3 +130,21 @@
 - Integrity chain uses persisted canonical values, not transformed upcast values, for tamper evidence.
 - Gas Town recovery consumes upcasted event views for compatibility but traces to persisted event IDs/positions.
 - Projection tables are not sources for integrity or recovery decisions.
+
+---
+
+## Implemented Transition Matrix (v1 -> v2)
+
+- `agent.session_context_loaded`:
+  - add `model_version` when absent
+  - set `model_version = null` when deterministic inference is unavailable
+  - append inference note when fallback is used
+
+- `agent.credit_analysis_completed`:
+  - add `model_version` when absent
+  - set `model_version = null` when deterministic inference is unavailable
+  - append inference note when fallback is used
+
+- `loan.credit_analysis_completed`:
+  - add compatibility field(s) required by v2 schema
+  - deterministic-only derivation policy; otherwise null fallback with notes

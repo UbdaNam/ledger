@@ -21,6 +21,14 @@ Internal contract for event-load upcasting, audit-chain integrity verification, 
   - use `null` when uncertain
   - emit explicit inference notes
 
+### Initial concrete transition set
+
+- `agent.session_context_loaded` v1 -> v2
+- `agent.credit_analysis_completed` v1 -> v2
+- `loan.credit_analysis_completed` v1 -> v2
+
+For each transition above, newly required v2 fields must be derived only from persisted payload/metadata when deterministic; otherwise they must remain `null` with explicit note(s).
+
 ### Failure contract
 
 - Missing required transition -> explicit upcasting error

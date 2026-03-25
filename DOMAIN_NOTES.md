@@ -232,8 +232,6 @@ Without these protections:
 - MCP server
 - Streamlit dashboard
 - LangGraph orchestration
-- upcasting pipeline (concept only)
-- integrity system
 
 ## 8. Key Architectural Principles
 
@@ -362,3 +360,29 @@ upcasting framework implementation, and integrity subsystem.
 Feature 3.1 remains a hardening pass only and does not implement deferred final-scope
 components (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph,
 upcasting implementation, integrity subsystem).
+
+## 13. Upcasting, Integrity & Gas Town Recovery (Implemented in Feature 6)
+
+### Upcasting compatibility
+
+- EventStore read paths apply deterministic load-time upcasting for supported legacy versions.
+- Persisted rows remain immutable; upcasted shapes are returned in-memory only.
+- Raw-load helpers are available for immutability verification and audit comparisons.
+
+### Integrity chain
+
+- SHA-256 link-chain verification is implemented over canonical persisted event material.
+- Verification reports explicit first failing global position and expected vs actual hash on failure.
+- Controlled tamper tests validate detection behavior against real PostgreSQL-backed history.
+
+### Gas Town crash recovery
+
+- `reconstruct_agent_context()` rebuilds context from persisted `AgentSession` event history only.
+- Older history is summarized while recent critical events are preserved verbatim.
+- Recovery status is explicit:
+  - `READY_TO_CONTINUE` for safe continuation boundaries
+  - `NEEDS_RECONCILIATION` for partial/incomplete lifecycle states
+
+### Scope discipline confirmation
+
+Feature 6 implemented core upcasting/integrity/recovery capabilities only. Deferred components remain out of scope: MCP interfaces, Streamlit/dashboard UI, LangGraph orchestration wiring, and bonus packaging workflows.

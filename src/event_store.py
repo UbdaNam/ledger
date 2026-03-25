@@ -18,6 +18,8 @@ from src.models.events import (
     StreamMetadata,
     normalize_trace_metadata,
 )
+from src.upcasting.registry import UpcasterRegistry
+from src.upcasting.upcasters import build_default_registry
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class EventStore:
         *,
         min_pool_size: int = 1,
         max_pool_size: int = 10,
+        upcaster_registry: UpcasterRegistry | None = None,
+        enable_upcasting: bool = True,
     ) -> None:
         self._dsn = dsn or os.getenv("DATABASE_URL")
         if not self._dsn:
@@ -44,6 +48,8 @@ class EventStore:
         self._min_pool_size = min_pool_size
         self._max_pool_size = max_pool_size
         self._pool: asyncpg.Pool | None = None
+        self._enable_upcasting = enable_upcasting
+        self._upcaster_registry = upcaster_registry or (build_default_registry() if enable_upcasting else None)
 
     async def connect(self) -> None:
         if self._pool is None:
@@ -252,6 +258,8 @@ class EventStore:
         stream_id: str,
         from_position: int = 1,
         limit: int | None = None,
+        *,
+        apply_upcasting: bool = True,
     ) -> list[StoredEvent]:
         normalized_stream_id = stream_id.strip()
         if not normalized_stream_id:
@@ -305,11 +313,18 @@ class EventStore:
                     from_position,
                     limit,
                 )
-            return [_to_stored_event(row) for row in rows]
+            stored_events = [_to_stored_event(row) for row in rows]
+            return self._upcast_events_if_needed(stored_events, apply_upcasting=apply_upcasting)
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
 
-    async def load_all(self, after_global_position: int = 0, limit: int = 1000) -> list[StoredEvent]:
+    async def load_all(
+        self,
+        after_global_position: int = 0,
+        limit: int = 1000,
+        *,
+        apply_upcasting: bool = True,
+    ) -> list[StoredEvent]:
         if after_global_position < 0:
             raise DomainError("after_global_position must be >= 0")
         if limit <= 0:
@@ -337,9 +352,26 @@ class EventStore:
                 after_global_position,
                 limit,
             )
-            return [_to_stored_event(row) for row in rows]
+            stored_events = [_to_stored_event(row) for row in rows]
+            return self._upcast_events_if_needed(stored_events, apply_upcasting=apply_upcasting)
         finally:
             await self._pool.release(conn)  # type: ignore[union-attr]
+
+    async def load_stream_raw(
+        self,
+        stream_id: str,
+        from_position: int = 1,
+        limit: int | None = None,
+    ) -> list[StoredEvent]:
+        return await self.load_stream(
+            stream_id=stream_id,
+            from_position=from_position,
+            limit=limit,
+            apply_upcasting=False,
+        )
+
+    async def load_all_raw(self, after_global_position: int = 0, limit: int = 1000) -> list[StoredEvent]:
+        return await self.load_all(after_global_position=after_global_position, limit=limit, apply_upcasting=False)
 
     async def stream_version(self, stream_id: str) -> int:
         normalized_stream_id = stream_id.strip()
@@ -573,6 +605,11 @@ class EventStore:
             await self.connect()
         assert self._pool is not None
         return await self._pool.acquire()
+
+    def _upcast_events_if_needed(self, events: list[StoredEvent], *, apply_upcasting: bool) -> list[StoredEvent]:
+        if not apply_upcasting or not self._enable_upcasting or self._upcaster_registry is None:
+            return events
+        return [self._upcaster_registry.apply_to_current(event) for event in events]
 
 
 

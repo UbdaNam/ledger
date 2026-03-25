@@ -63,3 +63,54 @@ Before completion, verify:
 - No history rewrite is introduced
 - No fake recovery/integrity/upcasting results are produced
 - No MCP/Streamlit/LangGraph/bonus packaging work was added
+
+## 6) Implementation evidence log (executed)
+
+### Phase 2–4 (upcasting foundation + immutability)
+
+- Command:
+  - `uv run pytest tests/test_upcasting.py tests/integration/test_upcasting_integration.py -q`
+- Result:
+  - pass (unit + integration)
+  - integration confirms load-time upcasting returns v2 shape while persisted DB row remains `event_version=1` and original payload
+
+### Phase 5 (integrity chain)
+
+- Command:
+  - `uv run pytest tests/unit/test_integrity_chain.py tests/integration/test_integrity_chain_integration.py -q`
+- Result:
+  - pass (unit + integration)
+  - baseline verification passes on unmodified rows
+  - controlled tamper mutation fails verification with first failing global position surfaced
+
+### Phase 6–7 (Gas Town recovery)
+
+- Command:
+  - `uv run pytest tests/test_gas_town.py tests/integration/test_gas_town_integration.py -q`
+- Result:
+  - pass (unit + integration)
+  - complete histories classified `READY_TO_CONTINUE`
+  - incomplete/partial histories classified `NEEDS_RECONCILIATION`
+  - reconstruction uses persisted event store history only
+
+### Consolidated feature command and result
+
+- Command:
+  - `uv run pytest tests/test_upcasting.py tests/test_gas_town.py tests/unit/test_integrity_chain.py tests/integration/test_upcasting_integration.py tests/integration/test_integrity_chain_integration.py tests/integration/test_gas_town_integration.py -q`
+- Result:
+  - `15 passed` (warning-only pytest cache path noise)
+
+## 7) Deferred-scope confirmation
+
+Explicitly not implemented in this feature:
+
+- MCP interfaces/endpoints
+- Streamlit/dashboard UI
+- LangGraph UI orchestration wiring
+- bonus what-if/regulatory packaging/export workflows
+
+Implementation and tests were limited to:
+
+- EventStore load-time upcasting
+- persisted-history integrity verification
+- persisted-history-only Gas Town recovery classification
