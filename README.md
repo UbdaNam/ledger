@@ -67,10 +67,16 @@ Required environment variable:
 
 Optional LLM runtime variables (Feature 10 orchestration reasoning):
 
-- `LEDGER_LLM_PROVIDER` (`disabled` or `openai-compatible`)
-- `LEDGER_LLM_ENDPOINT` (OpenAI-compatible base URL, e.g. `https://api.openai.com/v1`)
-- `LEDGER_LLM_API_KEY`
-- `LEDGER_LLM_MODEL` (default: `gpt-4o-mini`)
+- `LEDGER_LLM_PROVIDER` (`disabled`, `openai-compatible`, or `openrouter`)
+- OpenAI-compatible mode:
+  - `LEDGER_LLM_ENDPOINT` (e.g. `https://api.openai.com/v1`)
+  - `LEDGER_LLM_API_KEY`
+  - `LEDGER_LLM_MODEL` (default: `gpt-4o-mini`)
+- OpenRouter mode:
+  - `OPENROUTER_API_KEY` (or fallback `LEDGER_LLM_API_KEY`)
+  - `OPENROUTER_API_BASE` (optional, default: `https://openrouter.ai/api/v1`)
+  - `LEDGER_LLM_MODEL` (default: `openrouter/auto`)
+  - Optional headers: `OPENROUTER_HTTP_REFERER`, `OPENROUTER_X_TITLE`
 
 The store reads `DATABASE_URL` from environment first, then `.env` fallback in tests.
 

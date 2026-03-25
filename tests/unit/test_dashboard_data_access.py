@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -23,12 +24,62 @@ class FakeMCP:
         return {"ok": True, "uri": uri, "data": {}}
 
 
+class FakeProjectionDaemon:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def run_until_caught_up(self, *, max_iterations: int = 1000) -> int:
+        self.calls += 1
+        return 1
+
+
 class FakeEventStore:
     def __init__(self, events: list[SimpleNamespace] | None = None) -> None:
         self._events = events or []
 
     async def load_all_raw(self, *, after_global_position: int, limit: int) -> list[SimpleNamespace]:
         return list(self._events)
+
+
+class FakeResetEventStore(FakeEventStore):
+    def __init__(self) -> None:
+        super().__init__(events=[])
+        self.executed_queries: list[str] = []
+
+    async def execute(self, query: str, *args: object) -> str:
+        self.executed_queries.append(query)
+        return "TRUNCATE"
+
+
+def test_sync_dashboard_adapter_uses_single_background_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    class LoopBoundEventStore:
+        def __init__(self, dsn: str | None = None) -> None:
+            self._dsn = dsn
+            self._connect_loop = None
+
+        async def connect(self) -> None:
+            self._connect_loop = asyncio.get_running_loop()
+
+        async def close(self) -> None:
+            assert asyncio.get_running_loop() is self._connect_loop
+
+        async def load_all_raw(self, *, after_global_position: int, limit: int) -> list[SimpleNamespace]:
+            assert asyncio.get_running_loop() is self._connect_loop
+            return []
+
+    class LoopBoundMCP:
+        def __init__(self, event_store: LoopBoundEventStore) -> None:
+            self._event_store = event_store
+
+    monkeypatch.setattr("src.dashboard.data_access.EventStore", LoopBoundEventStore)
+    monkeypatch.setattr("src.dashboard.data_access.LedgerMCPServer", LoopBoundMCP)
+
+    adapter = DashboardDataAccess(dsn="postgresql://example")
+    try:
+        result = adapter.load_event_feed(limit=10)
+        assert result["ok"] is True
+    finally:
+        adapter.close()
 
 
 @pytest.mark.asyncio
@@ -100,3 +151,30 @@ async def test_read_dashboard_views_rejects_empty_identifiers() -> None:
 
     with pytest.raises(ValueError):
         await adapter.read_dashboard_views_async(application_id="app-1", session_id="")
+
+
+@pytest.mark.asyncio
+async def test_read_dashboard_views_syncs_projections_before_resource_reads() -> None:
+    adapter = DashboardDataAccess.__new__(DashboardDataAccess)
+    adapter._mcp = FakeMCP([])
+    adapter._event_store = FakeEventStore()
+    adapter._projection_daemon = FakeProjectionDaemon()
+
+    result = await adapter.read_dashboard_views_async(application_id="app-1", session_id="session-1")
+
+    assert result["projection_sync_iterations"] == 1
+    assert adapter._projection_daemon.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_clear_demo_data_truncates_event_and_projection_tables() -> None:
+    adapter = DashboardDataAccess.__new__(DashboardDataAccess)
+    adapter._mcp = FakeMCP([])
+    adapter._event_store = FakeResetEventStore()
+    adapter._projection_daemon = FakeProjectionDaemon()
+
+    result = await adapter.clear_demo_data_async()
+
+    assert result["ok"] is True
+    assert adapter._event_store.executed_queries
+    assert "TRUNCATE TABLE" in adapter._event_store.executed_queries[0]

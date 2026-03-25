@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -8,13 +9,17 @@ from uuid import uuid4
 from src.agents.runtime import execute_agent_workflow, resume_agent_workflow
 from src.event_store import EventStore
 from src.mcp.server import LedgerMCPServer
+from src.models.events import DomainError
+from src.projections.daemon import ProjectionDaemon
 
 
 class DashboardDataAccess:
     def __init__(self, dsn: str | None = None) -> None:
+        self._sync_runner = _BackgroundLoopRunner()
         self._event_store = EventStore(dsn=dsn)
-        _run(self._event_store.connect())
+        self._sync_runner.run(self._event_store.connect())
         self._mcp = LedgerMCPServer(self._event_store)
+        self._projection_daemon = ProjectionDaemon(self._event_store)
 
     @classmethod
     async def create_async(cls, dsn: str | None = None) -> DashboardDataAccess:
@@ -22,6 +27,7 @@ class DashboardDataAccess:
         self._event_store = EventStore(dsn=dsn)
         await self._event_store.connect()
         self._mcp = LedgerMCPServer(self._event_store)
+        self._projection_daemon = ProjectionDaemon(self._event_store)
         return self
 
     @property
@@ -33,6 +39,12 @@ class DashboardDataAccess:
         return self._event_store
 
     def close(self) -> None:
+        if hasattr(self, "_sync_runner"):
+            try:
+                self._sync_runner.run(self._event_store.close())
+            finally:
+                self._sync_runner.close()
+            return
         _run(self._event_store.close())
 
     async def close_async(self) -> None:
@@ -45,7 +57,7 @@ class DashboardDataAccess:
         session_id: str | None = None,
         requested_amount: float = 15000.0,
     ) -> dict[str, Any]:
-        return _run(
+        return self._run_sync(
             self.initialize_sample_application_async(
                 application_id=application_id,
                 session_id=session_id,
@@ -84,12 +96,15 @@ class DashboardDataAccess:
             },
         )
 
+        projection_iterations = await self._sync_projections()
+
         ok = bool(start.get("ok") and submit.get("ok"))
         return {
             "ok": ok,
             "application_id": app_id,
             "session_id": sess_id,
             "sample_input_only": True,
+            "projection_sync_iterations": projection_iterations,
             "results": {
                 "start_agent_session": start,
                 "submit_application": submit,
@@ -97,7 +112,7 @@ class DashboardDataAccess:
         }
 
     def run_workflow(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        return _run(self.run_workflow_async(application_id=application_id, session_id=session_id))
+        return self._run_sync(self.run_workflow_async(application_id=application_id, session_id=session_id))
 
     async def run_workflow_async(self, *, application_id: str, session_id: str) -> dict[str, Any]:
         result = await execute_agent_workflow(
@@ -107,19 +122,22 @@ class DashboardDataAccess:
             session_id=session_id,
             initiated_by="dashboard",
         )
+        result["projection_sync_iterations"] = await self._sync_projections()
         return result
 
     def restart_or_resume(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        return _run(self.restart_or_resume_async(application_id=application_id, session_id=session_id))
+        return self._run_sync(self.restart_or_resume_async(application_id=application_id, session_id=session_id))
 
     async def restart_or_resume_async(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        return await resume_agent_workflow(
+        result = await resume_agent_workflow(
             event_store=self._event_store,
             mcp_server=self._mcp,
             application_id=application_id,
             session_id=session_id,
             initiated_by="dashboard",
         )
+        result["projection_sync_iterations"] = await self._sync_projections()
+        return result
 
     def load_event_feed(
         self,
@@ -129,7 +147,7 @@ class DashboardDataAccess:
         stream_filter: str | None = None,
         event_type_filter: str | None = None,
     ) -> dict[str, Any]:
-        return _run(
+        return self._run_sync(
             self.load_event_feed_async(
                 after_global_position=after_global_position,
                 limit=limit,
@@ -162,7 +180,7 @@ class DashboardDataAccess:
         }
 
     def read_dashboard_views(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        return _run(self.read_dashboard_views_async(application_id=application_id, session_id=session_id))
+        return self._run_sync(self.read_dashboard_views_async(application_id=application_id, session_id=session_id))
 
     async def read_dashboard_views_async(self, *, application_id: str, session_id: str) -> dict[str, Any]:
         if not application_id.strip():
@@ -170,10 +188,68 @@ class DashboardDataAccess:
         if not session_id.strip():
             raise ValueError("session_id must not be empty")
 
-        app = await self._mcp.read_resource(f"ledger://applications/{application_id}")
-        compliance = await self._mcp.read_resource(f"ledger://applications/{application_id}/compliance")
+        projection_iterations = await self._sync_projections()
+
+        app = await self._read_resource_with_projection_fallback(
+            f"ledger://applications/{application_id}",
+            fallback={
+                "uri": f"ledger://applications/{application_id}",
+                "resource_type": "application_summary",
+                "loaded_from": "projection_fallback",
+                "as_of_global_position": None,
+                "data": {
+                    "application_id": application_id,
+                    "submitted": False,
+                    "credit_analysis_completed": False,
+                    "last_credit_decision": None,
+                    "compliance_status": "pending_projection",
+                    "compliance_ready": False,
+                    "last_event_global_position": None,
+                },
+                "warning": {
+                    "code": "application_projection_pending",
+                    "message": "Application projection is not materialized yet.",
+                },
+            },
+        )
+        compliance = await self._read_resource_with_projection_fallback(
+            f"ledger://applications/{application_id}/compliance",
+            fallback={
+                "uri": f"ledger://applications/{application_id}/compliance",
+                "resource_type": "application_compliance",
+                "loaded_from": "projection_fallback",
+                "as_of_global_position": None,
+                "data": {
+                    "application_id": application_id,
+                    "compliance_status": "pending_projection",
+                    "readiness_reason": "compliance projection not materialized yet",
+                    "audit_entry_count": 0,
+                    "last_event_global_position": None,
+                },
+                "warning": {
+                    "code": "compliance_projection_pending",
+                    "message": "Compliance projection is not materialized yet.",
+                },
+            },
+        )
         audit = await self._mcp.read_resource(f"ledger://applications/{application_id}/audit-trail")
-        performance = await self._mcp.read_resource(f"ledger://agents/{session_id}/performance")
+        performance = await self._read_resource_with_projection_fallback(
+            f"ledger://agents/{session_id}/performance",
+            fallback={
+                "uri": f"ledger://agents/{session_id}/performance",
+                "resource_type": "agent_performance",
+                "loaded_from": "projection_fallback",
+                "as_of_global_position": None,
+                "data": {
+                    "agent_id": session_id,
+                    "rows": [],
+                },
+                "warning": {
+                    "code": "agent_performance_projection_pending",
+                    "message": "Agent performance projection is not materialized yet.",
+                },
+            },
+        )
         session = await self._mcp.read_resource(f"ledger://agents/{session_id}/sessions/{session_id}")
         health = await self._mcp.read_resource("ledger://ledger/health")
         return {
@@ -183,19 +259,92 @@ class DashboardDataAccess:
             "performance": performance,
             "session": session,
             "health": health,
+            "projection_sync_iterations": projection_iterations,
         }
 
     def run_integrity_check(self) -> dict[str, Any]:
-        return _run(self.run_integrity_check_async())
+        return self._run_sync(self.run_integrity_check_async())
 
     async def run_integrity_check_async(self) -> dict[str, Any]:
         return await self._mcp.call_tool("run_integrity_check", {})
 
     def read_ledger_health(self) -> dict[str, Any]:
-        return _run(self.read_ledger_health_async())
+        return self._run_sync(self.read_ledger_health_async())
 
     async def read_ledger_health_async(self) -> dict[str, Any]:
         return await self._mcp.read_resource("ledger://ledger/health")
+
+    def clear_demo_data(self) -> dict[str, Any]:
+        return self._run_sync(self.clear_demo_data_async())
+
+    async def clear_demo_data_async(self) -> dict[str, Any]:
+        await self._event_store.execute(
+            """
+            TRUNCATE TABLE
+                application_summary_projection,
+                agent_performance_projection,
+                compliance_audit_projection,
+                projection_checkpoints,
+                outbox,
+                events,
+                event_streams
+            RESTART IDENTITY
+            """
+        )
+        return {
+            "ok": True,
+            "action": "clear_demo_data",
+            "message": "All event-store and projection tables were cleared for a fresh run.",
+        }
+
+    async def _sync_projections(self) -> int:
+        if not hasattr(self, "_projection_daemon"):
+            return 0
+        return int(await self._projection_daemon.run_until_caught_up(max_iterations=20))
+
+    async def _read_resource_with_projection_fallback(self, uri: str, *, fallback: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return await self._mcp.read_resource(uri)
+        except DomainError as exc:
+            if "projection not found" in str(exc).lower():
+                return fallback
+            raise
+
+    def _run_sync(self, coro: Any) -> Any:
+        if hasattr(self, "_sync_runner"):
+            return self._sync_runner.run(coro)
+        return _run(coro)
+
+
+class _BackgroundLoopRunner:
+    def __init__(self) -> None:
+        self._loop = asyncio.new_event_loop()
+        self._closed = False
+        self._ready = threading.Event()
+        self._thread = threading.Thread(target=self._run_loop, name="dashboard-data-access-loop", daemon=True)
+        self._thread.start()
+        self._ready.wait()
+
+    def _run_loop(self) -> None:
+        asyncio.set_event_loop(self._loop)
+        self._ready.set()
+        self._loop.run_forever()
+
+    def run(self, coro: Any) -> Any:
+        if self._closed:
+            raise RuntimeError("DashboardDataAccess loop runner is already closed")
+        future = asyncio.run_coroutine_threadsafe(coro, self._loop)
+        return future.result()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._loop.call_soon_threadsafe(self._loop.stop)
+        self._thread.join(timeout=2)
+        self._loop.close()
+
+
 def _run(coro: Any) -> Any:
     try:
         loop = asyncio.get_running_loop()

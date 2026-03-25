@@ -110,19 +110,22 @@ class AgentExecutionRuntime:
                 "correlation_id": state.correlation_id,
             },
         )
+        start_status = "succeeded" if start_result.get("ok") else "failed"
+        if start_result.get("error_type") == "precondition_failed":
+            start_status = "skipped"
         results.append(
             StageExecutionResult(
                 stage_name="bootstrap",
-                status="succeeded" if start_result.get("ok") else "failed",
+                status=start_status,
                 mcp_operation_type="tool",
                 mcp_operation_name="start_agent_session",
-                ok=bool(start_result.get("ok")),
+                ok=bool(start_result.get("ok")) or start_status == "skipped",
                 payload=start_result,
                 error_type=start_result.get("error_type"),
                 error_code=start_result.get("error_code"),
             )
         )
-        if not start_result.get("ok"):
+        if not start_result.get("ok") and start_status != "skipped":
             return results
 
         submit_result = await self._adapter.call_tool(
