@@ -9,7 +9,7 @@ from uuid import uuid4
 from src.agents.runtime import execute_agent_workflow, resume_agent_workflow
 from src.event_store import EventStore
 from src.mcp.server import LedgerMCPServer
-from src.models.events import DomainError
+from src.models.events import BaseEvent, DomainError, OptimisticConcurrencyError
 from src.projections.daemon import ProjectionDaemon
 
 
@@ -295,6 +295,52 @@ class DashboardDataAccess:
             "ok": True,
             "action": "clear_demo_data",
             "message": "All event-store and projection tables were cleared for a fresh run.",
+        }
+
+    def run_concurrency_probe(self) -> dict[str, Any]:
+        return self._run_sync(self.run_concurrency_probe_async())
+
+    async def run_concurrency_probe_async(self) -> dict[str, Any]:
+        stream_id = f"concurrency-probe:{uuid4()}"
+        seed_event = BaseEvent(event_type="concurrency_probe_seeded", event_version=1, payload={"stream_id": stream_id})
+        await self._event_store.append(stream_id=stream_id, events=[seed_event], expected_version=0)
+
+        async def _attempt(tag: str) -> dict[str, Any]:
+            candidate = BaseEvent(
+                event_type="concurrency_probe_competing_append",
+                event_version=1,
+                payload={"stream_id": stream_id, "attempt": tag},
+            )
+            try:
+                stored = await self._event_store.append(stream_id=stream_id, events=[candidate], expected_version=1)
+                return {
+                    "attempt": tag,
+                    "ok": True,
+                    "stream_position": int(stored[0].stream_position),
+                    "global_position": int(stored[0].global_position),
+                }
+            except OptimisticConcurrencyError as exc:
+                return {
+                    "attempt": tag,
+                    "ok": False,
+                    "error_type": "optimistic_concurrency_error",
+                    "message": str(exc),
+                }
+
+        left, right = await asyncio.gather(_attempt("left"), _attempt("right"))
+        outcomes = [left, right]
+        successes = [item for item in outcomes if item.get("ok")]
+        failures = [item for item in outcomes if not item.get("ok")]
+
+        invariant_holds = len(successes) == 1 and len(failures) == 1
+        return {
+            "ok": invariant_holds,
+            "action": "run_concurrency_probe",
+            "stream_id": stream_id,
+            "invariant": "exactly_one_success_and_one_optimistic_concurrency_failure",
+            "success_count": len(successes),
+            "failure_count": len(failures),
+            "outcomes": outcomes,
         }
 
     async def _sync_projections(self) -> int:

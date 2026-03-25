@@ -192,6 +192,7 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
         cleared = data_access.clear_demo_data()
         if cleared.get("ok"):
             st.success(str(cleared.get("message", "Database cleared.")))
+            st.session_state.pop("last_workflow_result", None)
             write_state(
                 st.session_state,
                 DashboardUIState(
@@ -240,6 +241,7 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
                     st.error("Unable to clear database tables before workflow run.")
                     return
                 st.info("Database cleared before workflow run.")
+                st.session_state.pop("last_workflow_result", None)
 
             result = data_access.run_workflow(
                 application_id=state.selected_application_id,
@@ -251,6 +253,11 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
                 st.warning("Workflow encountered at least one non-success step; inspect payload.")
             st.caption(runtime_execution_summary(result))
             _render_workflow_progress(result)
+            _render_recent_workflow_events(
+                data_access,
+                application_id=state.selected_application_id,
+                session_id=state.selected_session_id,
+            )
             st.session_state["last_workflow_result"] = result
             write_state(st.session_state, mark_refreshed(read_state(st.session_state)))
 
@@ -271,6 +278,11 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
                 st.warning("Resume failed or halted; inspect runtime response for details.")
             st.caption(runtime_execution_summary(result))
             _render_workflow_progress(result)
+            _render_recent_workflow_events(
+                data_access,
+                application_id=state.selected_application_id,
+                session_id=state.selected_session_id,
+            )
             st.session_state["last_workflow_result"] = result
             write_state(st.session_state, mark_refreshed(read_state(st.session_state)))
 
@@ -339,18 +351,19 @@ def _render_event_feed_panel(data_access: DashboardDataAccess, state: DashboardU
         stream_filter=stream_filter or None,
         event_type_filter=event_type_filter or None,
     )
-    rows = [to_event_row(event) for event in full_feed["events"]]
+    prior_position = max(int(state.last_seen_global_position), 0)
+    rows = []
+    new_count = 0
+    for event in full_feed["events"]:
+        row = to_event_row(event)
+        is_new = int(event.global_position) > prior_position
+        if is_new:
+            new_count += 1
+        row["is_new"] = is_new
+        rows.append(row)
 
-    new_events_feed = data_access.load_event_feed(
-        after_global_position=max(int(state.last_seen_global_position), 0),
-        limit=200,
-        stream_filter=stream_filter or None,
-        event_type_filter=event_type_filter or None,
-    )
-    new_rows = [to_event_row(event) for event in new_events_feed["events"]]
-    if new_rows:
-        st.success(f"{len(new_rows)} new event(s) detected.")
-        st.dataframe(new_rows, use_container_width=True)
+    if new_count:
+        st.success(f"{new_count} new event(s) detected.")
 
     if rows:
         st.dataframe(rows, use_container_width=True)
@@ -409,6 +422,27 @@ def _render_application_and_compliance_panel(data_access: DashboardDataAccess, s
             st.dataframe(audit_rows, use_container_width=True)
         else:
             st.info("No audit events yet.")
+
+        human_review_rows = []
+        for event in audit_events:
+            payload = event.get("payload", {})
+            if payload.get("action_type") != "human_review_recorded":
+                continue
+            action_payload = payload.get("action_payload", {})
+            human_review_rows.append(
+                {
+                    "reviewer_id": action_payload.get("reviewer_id"),
+                    "review_outcome": action_payload.get("review_outcome"),
+                    "notes": action_payload.get("notes"),
+                    "recorded_at": event.get("recorded_at"),
+                }
+            )
+
+        st.markdown("**Human Review**")
+        if human_review_rows:
+            st.dataframe(list(reversed(human_review_rows))[:10], use_container_width=True)
+        else:
+            st.info("No human review recorded yet.")
     except Exception as exc:
         render_error(st, {"ok": False, "error_type": "infrastructure_error", "message": str(exc), "suggested_action": "Check backend connectivity and identifiers."})
 
@@ -513,6 +547,28 @@ def _render_workflow_progress(result: dict[str, Any]) -> None:
     progress_value = min(success_count / max(len(stage_results), 1), 1.0)
     st.progress(progress_value, text=f"Workflow progress: {int(progress_value * 100)}%")
     st.dataframe(rows, use_container_width=True)
+
+
+def _render_recent_workflow_events(
+    data_access: DashboardDataAccess,
+    *,
+    application_id: str,
+    session_id: str,
+) -> None:
+    app_feed = data_access.load_event_feed(limit=40, stream_filter=application_id)
+    session_feed = data_access.load_event_feed(limit=40, stream_filter=session_id)
+    combined_events = list(app_feed.get("events", [])) + list(session_feed.get("events", []))
+
+    by_position: dict[int, Any] = {}
+    for event in combined_events:
+        by_position[int(event.global_position)] = event
+
+    ordered = [by_position[pos] for pos in sorted(by_position.keys(), reverse=True)]
+    if not ordered:
+        return
+
+    st.markdown("**Latest Workflow Events**")
+    st.dataframe([to_event_row(event) for event in ordered[:20]], use_container_width=True)
 
 
 if __name__ == "__main__":

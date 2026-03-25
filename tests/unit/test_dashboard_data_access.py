@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.dashboard.data_access import DashboardDataAccess
+from src.models.events import BaseEvent, OptimisticConcurrencyError
 
 
 class FakeMCP:
@@ -31,6 +32,26 @@ class FakeProjectionDaemon:
     async def run_until_caught_up(self, *, max_iterations: int = 1000) -> int:
         self.calls += 1
         return 1
+
+
+class FakeConcurrencyEventStore:
+    def __init__(self) -> None:
+        self._winner_chosen = False
+        self._position = 1
+
+    async def append(self, *, stream_id: str, events: list[BaseEvent], expected_version: int):
+        if expected_version == 0:
+            return [SimpleNamespace(stream_position=1, global_position=1)]
+
+        if expected_version == 1:
+            await asyncio.sleep(0)
+            if not self._winner_chosen:
+                self._winner_chosen = True
+                self._position += 1
+                return [SimpleNamespace(stream_position=2, global_position=self._position)]
+            raise OptimisticConcurrencyError(stream_id, 1, 2)
+
+        raise AssertionError("unexpected expected_version")
 
 
 class FakeEventStore:
@@ -178,3 +199,17 @@ async def test_clear_demo_data_truncates_event_and_projection_tables() -> None:
     assert result["ok"] is True
     assert adapter._event_store.executed_queries
     assert "TRUNCATE TABLE" in adapter._event_store.executed_queries[0]
+
+
+@pytest.mark.asyncio
+async def test_run_concurrency_probe_reports_one_winner_and_one_conflict() -> None:
+    adapter = DashboardDataAccess.__new__(DashboardDataAccess)
+    adapter._mcp = FakeMCP([])
+    adapter._event_store = FakeConcurrencyEventStore()
+    adapter._projection_daemon = FakeProjectionDaemon()
+
+    result = await adapter.run_concurrency_probe_async()
+
+    assert result["ok"] is True
+    assert result["success_count"] == 1
+    assert result["failure_count"] == 1
