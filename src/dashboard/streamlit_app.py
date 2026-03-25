@@ -12,7 +12,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from src.dashboard.components import action_summary, recency_label, render_error, render_json, to_event_row
+from src.dashboard.components import action_summary, recency_label, render_error, render_json, runtime_execution_summary, to_event_row
 from src.dashboard.data_access import DashboardDataAccess
 from src.dashboard.state import DashboardUIState, mark_refreshed, read_state, write_state
 
@@ -150,9 +150,10 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
                 session_id=state.selected_session_id,
             )
             if result.get("ok"):
-                st.success("Workflow execution finished via real MCP backend path.")
+                st.success("Workflow execution finished via real agent graph runtime path.")
             else:
                 st.warning("Workflow encountered at least one non-success step; inspect payload.")
+            st.caption(runtime_execution_summary(result))
             render_json(st, result, expanded=False)
             write_state(st.session_state, mark_refreshed(read_state(st.session_state)))
 
@@ -164,12 +165,14 @@ def _render_controls_panel(data_access: DashboardDataAccess, state: DashboardUIS
                 application_id=state.selected_application_id,
                 session_id=state.selected_session_id,
             )
-            if result.get("ok") and result.get("supported"):
-                st.success("Restart/resume executed using supported persisted recovery behavior.")
-            elif result.get("ok"):
-                st.info(result.get("message", "No resume action required."))
+            status = result.get("status")
+            if result.get("ok"):
+                st.success("Resume executed through real graph runtime path.")
+            elif status == "reconciliation_required":
+                st.warning("Unsafe partial state detected. Reconciliation is required before continuation.")
             else:
-                st.warning(result.get("message", "Resume failed."))
+                st.warning("Resume failed or halted; inspect runtime response for details.")
+            st.caption(runtime_execution_summary(result))
             render_json(st, result, expanded=False)
             write_state(st.session_state, mark_refreshed(read_state(st.session_state)))
 

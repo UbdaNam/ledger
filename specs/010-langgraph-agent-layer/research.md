@@ -91,3 +91,17 @@
 - Resume behavior: resolved via `reconstruct_agent_context()` gating and persisted-history continuation only.
 - Dashboard trigger strategy: resolved to runtime graph entrypoint integration.
 - Test coverage: resolved across unit + persistence-backed integration with resume/failure verification.
+
+## Phase 1 Alignment Sign-off Notes
+
+- MCP tools/resources were revalidated against stage requirements and mapped into node responsibilities.
+- Gas Town reconstruction (`READY_TO_CONTINUE` / `NEEDS_RECONCILIATION`) is confirmed as the only resume gate.
+- Dashboard workflow replacement points were confirmed and updated to call agent runtime entrypoints.
+- Projection/read availability constraints remain read-only inputs for orchestration decisions.
+- State boundary remains explicit: persisted history is authoritative; graph runtime state is transient only.
+
+## Verification Snapshot
+
+- Unit validation: feature-focused suite passed (`12 passed`).
+- Integration validation: feature-focused suite passed (`5 passed`).
+- Scope validation: no bonus what-if or regulatory packaging artifacts introduced.

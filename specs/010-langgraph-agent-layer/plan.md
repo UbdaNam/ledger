@@ -152,6 +152,12 @@ Research completed in [research.md](research.md) and all earlier clarifications 
 - [x] Real execution and recovery testing are explicitly planned.
 - [x] No constitutional violations require exceptions.
 
+## Implementation Verification Notes
+
+- Scope discipline verified: no bonus what-if or regulatory packaging work was introduced.
+- Runtime guardrails verified: graph nodes execute MCP operations only; no direct event-store writes from orchestration nodes.
+- Test evidence recorded in quickstart (`12` unit tests passed, `5` integration tests passed for this feature slice).
+
 ## Complexity Tracking
 
 No constitution violations or exceptional complexity waivers required.

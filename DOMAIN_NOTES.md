@@ -230,8 +230,6 @@ Without these protections:
 
 ### Not Yet Implemented (Deferred)
 
-- Streamlit dashboard
-- LangGraph orchestration
 - bonus packaging workflows
 
 ## 8. Key Architectural Principles
@@ -286,9 +284,9 @@ The current implementation provides a strong foundation for extending into:
 
 ### Scope Discipline Confirmation
 
-Feature 4 remains write-side governance work only. Deferred components remain
-out of scope: projections/read models, MCP, Streamlit, LangGraph orchestration,
-upcasting implementation, and integrity subsystem.
+Feature 4 remains write-side governance work only at its original delivery stage.
+Deferred components at that stage were later implemented incrementally in
+subsequent features.
 
 ## 12. CQRS Read Models & Projection Daemon (Implemented in Feature 5)
 
@@ -318,8 +316,9 @@ upcasting implementation, and integrity subsystem.
 ### Scope Discipline Confirmation
 
 Feature 5 remains read-side projection and operational-readiness work only.
-Deferred components remain out of scope: MCP, Streamlit, LangGraph,
-upcasting framework implementation, and integrity subsystem.
+Deferred components at that stage were MCP, Streamlit, LangGraph,
+upcasting framework implementation, and integrity subsystem; these were
+addressed later by Features 6, 8, 9, and 10.
 
 ## 10. Foundation Hardening & Audit Metadata (Implemented in Feature 3.1)
 
@@ -358,9 +357,9 @@ upcasting framework implementation, and integrity subsystem.
 
 ### Scope Discipline Confirmation
 
-Feature 3.1 remains a hardening pass only and does not implement deferred final-scope
-components (ComplianceRecord, AuditLedger, projections, MCP, Streamlit, LangGraph,
-upcasting implementation, integrity subsystem).
+Feature 3.1 remains a hardening pass only and does not itself implement
+deferred final-scope components (ComplianceRecord, AuditLedger, projections,
+MCP, Streamlit, LangGraph, upcasting implementation, integrity subsystem).
 
 ## 13. Upcasting, Integrity & Gas Town Recovery (Implemented in Feature 6)
 
@@ -386,4 +385,32 @@ upcasting implementation, integrity subsystem).
 
 ### Scope discipline confirmation
 
-Feature 6 implemented core upcasting/integrity/recovery capabilities only. Subsequent work added MCP interface coverage. Deferred components remain out of scope: Streamlit/dashboard UI, LangGraph orchestration wiring, and bonus packaging workflows.
+Feature 6 implemented core upcasting/integrity/recovery capabilities only.
+Subsequent work added MCP interface coverage (Feature 8), Streamlit/dashboard UI
+(Feature 9), and LangGraph orchestration wiring (Feature 10). Deferred components
+remain: bonus packaging workflows.
+
+## 14. LangGraph Agent Execution Layer (Implemented in Feature 10)
+
+### Runtime orchestration boundary
+
+- `src/agents/runtime.py` coordinates execution and resume through MCP interfaces.
+- Graph state in `src/agents/state.py` is transient and non-authoritative.
+- Domain truth remains persisted events and projection-backed reads.
+
+### Stage execution and LLM boundaries
+
+- Stage nodes in `src/agents/nodes.py` execute MCP-backed operations only.
+- LLM usage is bounded to orchestration reasoning (`src/agents/llm_client.py`).
+- Business-rule enforcement remains in handlers/aggregates.
+
+### Recovery and safety
+
+- Resume behavior is gated by `reconstruct_agent_context()`.
+- `NEEDS_RECONCILIATION` sessions do not continue and return explicit stop status.
+- No fake completion is emitted for unsafe or failed execution paths.
+
+### Dashboard integration
+
+- Dashboard workflow actions route to agent runtime entrypoints.
+- Dashboard remains presentation-only and renders persisted/typed backend outcomes.

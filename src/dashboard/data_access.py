@@ -1,19 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
+from src.agents.runtime import execute_agent_workflow, resume_agent_workflow
 from src.event_store import EventStore
 from src.mcp.server import LedgerMCPServer
-
-
-@dataclass(frozen=True)
-class WorkflowStepResult:
-    tool_name: str
-    result: dict[str, Any]
 
 
 class DashboardDataAccess:
@@ -106,122 +100,26 @@ class DashboardDataAccess:
         return _run(self.run_workflow_async(application_id=application_id, session_id=session_id))
 
     async def run_workflow_async(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        correlation_id = f"workflow-{uuid4()}"
-        steps: list[tuple[str, dict[str, Any]]] = [
-            (
-                "start_agent_session",
-                {
-                    "session_id": session_id,
-                    "context_source": "streamlit-control",
-                    "model_version": "credit-v1",
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "submit_application",
-                {
-                    "application_id": application_id,
-                    "applicant_id": "dashboard-applicant",
-                    "requested_amount": 15000.0,
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "record_credit_analysis",
-                {
-                    "application_id": application_id,
-                    "session_id": session_id,
-                    "decision": "approved",
-                    "score_band": "A",
-                    "model_version": "credit-v1",
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "record_fraud_screening",
-                {
-                    "application_id": application_id,
-                    "outcome": "pass",
-                    "details": {"source": "dashboard"},
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "record_compliance_check",
-                {
-                    "application_id": application_id,
-                    "check_name": "kyc",
-                    "outcome": "pass",
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "generate_decision",
-                {
-                    "application_id": application_id,
-                    "reason": "dashboard workflow path",
-                    "correlation_id": correlation_id,
-                },
-            ),
-            (
-                "record_human_review",
-                {
-                    "application_id": application_id,
-                    "reviewer_id": "dashboard-reviewer",
-                    "review_outcome": "approved",
-                    "notes": "Triggered from dashboard control panel",
-                    "correlation_id": correlation_id,
-                },
-            ),
-        ]
-
-        step_results: list[WorkflowStepResult] = []
-        for tool_name, arguments in steps:
-            result = await self._mcp.call_tool(tool_name, arguments)
-            step_results.append(WorkflowStepResult(tool_name=tool_name, result=result))
-            if _is_hard_failure(result):
-                break
-
-        return {
-            "ok": all(not _is_hard_failure(item.result) for item in step_results),
-            "application_id": application_id,
-            "session_id": session_id,
-            "steps": [{"tool_name": item.tool_name, "result": item.result} for item in step_results],
-        }
+        result = await execute_agent_workflow(
+            event_store=self._event_store,
+            mcp_server=self._mcp,
+            application_id=application_id,
+            session_id=session_id,
+            initiated_by="dashboard",
+        )
+        return result
 
     def restart_or_resume(self, *, application_id: str, session_id: str) -> dict[str, Any]:
         return _run(self.restart_or_resume_async(application_id=application_id, session_id=session_id))
 
     async def restart_or_resume_async(self, *, application_id: str, session_id: str) -> dict[str, Any]:
-        session_resource = await self._mcp.read_resource(f"ledger://agents/{session_id}/sessions/{session_id}")
-        data = session_resource.get("data", {})
-        pending_items = list(data.get("pending_work_items", []))
-
-        if not pending_items:
-            return {
-                "ok": True,
-                "supported": False,
-                "message": "No pending recovery work for this session.",
-                "session": session_resource,
-            }
-
-        if "credit_analysis_completion" in pending_items:
-            workflow_result = await self.run_workflow_async(application_id=application_id, session_id=session_id)
-            return {
-                "ok": workflow_result.get("ok", False),
-                "supported": True,
-                "message": "Resumed by executing remaining workflow path through MCP.",
-                "resume_result": workflow_result,
-                "session": session_resource,
-            }
-
-        return {
-            "ok": False,
-            "supported": False,
-            "message": "Session has pending work not supported by dashboard resume path.",
-            "pending_work_items": pending_items,
-            "session": session_resource,
-        }
+        return await resume_agent_workflow(
+            event_store=self._event_store,
+            mcp_server=self._mcp,
+            application_id=application_id,
+            session_id=session_id,
+            initiated_by="dashboard",
+        )
 
     def load_event_feed(
         self,
@@ -298,17 +196,6 @@ class DashboardDataAccess:
 
     async def read_ledger_health_async(self) -> dict[str, Any]:
         return await self._mcp.read_resource("ledger://ledger/health")
-
-
-def _is_hard_failure(result: dict[str, Any]) -> bool:
-    if result.get("ok") is True:
-        return False
-    error_type = str(result.get("error_type", ""))
-    if error_type in {"precondition_failed", "domain_rejection"}:
-        return False
-    return True
-
-
 def _run(coro: Any) -> Any:
     try:
         loop = asyncio.get_running_loop()

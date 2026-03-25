@@ -65,6 +65,27 @@ Expected outcome:
 - `uv run pytest tests/unit/test_agents_graph.py tests/unit/test_agents_nodes.py -q`
 - `uv run pytest tests/integration/test_agents_execution_integration.py tests/integration/test_agents_resume_integration.py tests/integration/test_dashboard_agents_integration.py -q`
 
+## Implementation acceptance checklist
+
+- [x] Graph runtime path returns `runtime_path=agents.runtime` for start/resume flows.
+- [x] Stage execution mutates state through MCP tools only (no direct event-store write path in nodes).
+- [x] LLM confidence gates trigger safe stop/reconciliation outcomes when insufficient.
+- [x] Resume uses `reconstruct_agent_context()` and blocks unsafe partial sessions.
+- [x] Dashboard workflow controls invoke runtime entrypoints, not hardcoded placeholder sequencing.
+- [x] Integration checks confirm persisted events and resource views reflect runtime execution.
+
+## Evidence log placeholders
+
+- Unit command output:
+  - `uv run pytest tests/unit/test_agents_state.py tests/unit/test_agents_graph.py tests/unit/test_agents_nodes.py tests/unit/test_agents_llm_boundaries.py tests/unit/test_agents_runtime_failures.py tests/unit/test_dashboard_agents_boundary.py tests/unit/test_dashboard_data_access.py -q`
+  - Result: `12 passed`
+- Integration command output:
+  - `uv run pytest tests/integration/test_agents_execution_integration.py tests/integration/test_agents_resume_integration.py tests/integration/test_dashboard_agents_integration.py -q`
+  - Result: `5 passed`
+- Dashboard trigger verification notes:
+  - Dashboard workflow calls now route through `execute_agent_workflow` and resume calls route through `resume_agent_workflow` in `src/dashboard/data_access.py`.
+  - Integration test verifies runtime-path contract and persisted read-view parity.
+
 ## Scope discipline confirmation
 
 This feature includes real orchestration, bounded LLM reasoning, safe recovery, and dashboard runtime integration only.

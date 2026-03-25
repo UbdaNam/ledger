@@ -46,8 +46,11 @@ async def test_run_workflow_stops_on_infrastructure_failure() -> None:
 
     result = await adapter.run_workflow_async(application_id="app-1", session_id="session-1")
 
+    assert result["runtime_path"] == "agents.runtime"
     assert result["ok"] is False
-    assert len(result["steps"]) == 3
+    assert result["status"] in {"stopped", "reconciliation_required"}
+    stage_results = result["execution"]["stage_results"]
+    assert any(item.get("status") in {"failed", "stopped"} for item in stage_results)
 
 
 @pytest.mark.asyncio

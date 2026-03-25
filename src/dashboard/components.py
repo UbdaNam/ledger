@@ -41,3 +41,14 @@ def render_error(st: Any, result: dict[str, Any]) -> None:
 
 def render_json(st: Any, payload: dict[str, Any], *, expanded: bool = False) -> None:
     st.json(payload, expanded=expanded)
+
+
+def runtime_execution_summary(result: dict[str, Any]) -> str:
+    runtime_path = str(result.get("runtime_path", "unknown_runtime"))
+    status = str(result.get("status", "unknown_status"))
+    application_id = str(result.get("application_id", "n/a"))
+    session_id = str(result.get("session_id", "n/a"))
+    return (
+        f"runtime={runtime_path} status={status} "
+        f"application_id={application_id} session_id={session_id}"
+    )

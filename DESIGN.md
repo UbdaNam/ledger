@@ -50,3 +50,23 @@
 - Benefit: crash-safe, replayable, and authoritative.
 - Tradeoff: requires explicit reconciliation handling for partial workflows.
 - Safety rule: unresolved intermediate states return `NEEDS_RECONCILIATION`.
+
+## Feature 10: LangGraph Agent Execution Runtime
+
+### Orchestration-boundary tradeoff
+
+- Decision: run underwriting stages through an orchestration runtime that only calls MCP tools/resources.
+- Benefit: preserves CQRS boundaries and keeps aggregate/domain rules authoritative.
+- Tradeoff: additional adapter/runtime layer and broader test surface.
+
+### LLM-boundary tradeoff
+
+- Decision: LLM can propose orchestration actions and confidence only; it cannot enforce domain rules.
+- Benefit: controlled agentic behavior without moving truth into prompts.
+- Tradeoff: requires explicit low-confidence stop/reconciliation handling.
+
+### Recovery-gate tradeoff
+
+- Decision: resume must pass Gas Town reconstruction status before continuation.
+- Benefit: interruption handling remains persistence-backed and audit-safe.
+- Tradeoff: some partial sessions halt for reconciliation instead of auto-continuing.
