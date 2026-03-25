@@ -11,6 +11,7 @@ This repository currently delivers an interim, production-aligned backend baseli
 - Feature 5: CQRS read models (`ApplicationSummary`, `AgentPerformance`, `ComplianceAudit`) and checkpointed projection daemon with rebuild and lag verification
 - Feature 6: Load-time upcasting, SHA-256 integrity verification, and Gas Town crash recovery from persisted session history
 - Feature 8: MCP server interface with command-side tools, query-side resources, typed structured errors, and MCP-only lifecycle validation
+- Feature 9: Streamlit playground dashboard for real backend controls, event feed visibility, and read-panel observability
 
 ## Governance
 
@@ -109,6 +110,18 @@ Query-side resources:
 - `ledger://agents/{id}/sessions/{session_id}`
 - `ledger://ledger/health`
 
+## Streamlit playground dashboard
+
+Launch the dashboard (presentation-only UI backed by real MCP and persisted state):
+
+- `uv run streamlit run src/dashboard/streamlit_app.py`
+
+Dashboard expectations:
+
+- Requires `DATABASE_URL` to point to a writable PostgreSQL database.
+- Control actions call real backend tools (no simulated outcomes).
+- Read panels and event feed render persisted backend state.
+
 ## Expected concurrency-proof behavior
 
 For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL:
@@ -136,9 +149,10 @@ For [tests/test_concurrency.py](tests/test_concurrency.py), with real PostgreSQL
 ## Scope boundaries (interim)
 
 Implemented now: EventStore core, minimum domain slice, readiness/concurrency proof artifacts,
-compliance/audit write-side governance with replay + traceability tests, and CQRS
-projection read models with checkpointed daemon/rebuild behavior, plus load-time
-upcasting compatibility, integrity chain verification, Gas Town recovery, and MCP
-tool/resource interface coverage with typed errors and lifecycle validation.
+compliance/audit write-side governance with replay + traceability tests, CQRS
+projection read models with checkpointed daemon/rebuild behavior, load-time
+upcasting compatibility, integrity chain verification, Gas Town recovery, MCP
+tool/resource interface coverage with typed errors/lifecycle validation, and a
+Streamlit playground dashboard for backend-backed demo/observability workflows.
 
-Explicitly deferred: Streamlit, LangGraph, and broader dashboard/packaging work.
+Explicitly deferred: LangGraph and broader what-if/regulatory packaging work.

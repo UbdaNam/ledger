@@ -22,6 +22,7 @@ Expected outcome:
 ## 2) Launch dashboard
 
 - Start Streamlit app from `src/dashboard/streamlit_app.py`.
+- Presenter note: use the **Initialize Sample Application** control to seed demo IDs; this is sample input only and all outcomes still come from real backend execution.
 - Confirm dashboard opens with panels:
   - controls
   - live event feed
@@ -84,3 +85,9 @@ Explicitly deferred:
 - bonus what-if packaging
 - regulatory packaging workflows
 - any migration of domain/business rule enforcement into Streamlit
+
+## Implementation evidence (current)
+
+- Focused dashboard validation command:
+  - `uv run pytest tests/unit/test_dashboard_state.py tests/unit/test_dashboard_components.py tests/unit/test_dashboard_data_access.py tests/integration/test_dashboard_backend_invocation.py -q`
+- Current result snapshot: `11 passed`.
